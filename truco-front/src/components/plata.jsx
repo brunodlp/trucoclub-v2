@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 // Piezas compartidas por Inicio, Movimientos y el panel de admin.
 
@@ -94,6 +94,56 @@ export function Campo({ etiqueta, ayuda, ...props }) {
       />
       {ayuda && <span className="block text-[11px] text-white/40 mt-1.5">{ayuda}</span>}
     </label>
+  );
+}
+
+// ------------------------------------------------------------------ saldo oculto
+// Como en las billeteras virtuales: un ojito para tapar el saldo. Se recuerda en este navegador
+// y se aplica en todas las pantallas a la vez.
+const CLAVE_OCULTO = "trucoSaldoOculto";
+const EVENTO_OCULTO = "truco-saldo-oculto";
+
+function leerOculto() {
+  try {
+    return localStorage.getItem(CLAVE_OCULTO) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** [oculto, alternar]: si el saldo está tapado y la función para tapar/destapar. */
+export function useSaldoOculto() {
+  const [oculto, setOculto] = useState(leerOculto);
+  useEffect(() => {
+    const actualizar = () => setOculto(leerOculto());
+    window.addEventListener(EVENTO_OCULTO, actualizar);
+    return () => window.removeEventListener(EVENTO_OCULTO, actualizar);
+  }, []);
+  const alternar = () => {
+    try {
+      localStorage.setItem(CLAVE_OCULTO, leerOculto() ? "0" : "1");
+    } catch {
+      /* sin almacenamiento: queda solo en esta pantalla */
+    }
+    setOculto((o) => !o);
+    window.dispatchEvent(new Event(EVENTO_OCULTO));
+  };
+  return [oculto, alternar];
+}
+
+/** El saldo formateado, o "$ •••••" si está oculto. */
+export const saldoVisible = (valor, oculto) => (oculto ? "$ •••••" : pesos.format(valor ?? 0));
+
+/** Botón del ojito. */
+export function BotonOjo({ oculto, onClick, className = "" }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={oculto ? "Mostrar saldo" : "Ocultar saldo"} className={`grid place-items-center text-white/50 hover:text-white/90 transition ${className}`}>
+      <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+        <circle cx="12" cy="12" r="2.8" />
+        {oculto && <path d="M4 4l16 16" />}
+      </svg>
+    </button>
   );
 }
 

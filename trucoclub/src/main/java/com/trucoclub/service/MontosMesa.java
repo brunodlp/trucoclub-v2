@@ -16,6 +16,8 @@ import java.util.Set;
  *   $102.000 a $200.000   de $2.000 en $2.000
  *   $205.000 a $350.000   de $5.000 en $5.000
  *
+ * También se puede jugar GRATIS (monto $0): no se descuenta nada ni hay premio.
+ *
  * Premio = lo que pusieron los dos (monto x 2) menos el 5% de comisión.
  * Ej: mesa de $5.000 → pozo $10.000 → premio $9.500.
  */
@@ -43,8 +45,15 @@ public final class MontosMesa {
         for (int v = desde; v <= hasta; v += paso) lista.add(v);
     }
 
+    /** Partida gratis: monto $0, sin plata de por medio. */
+    public static boolean esGratis(BigDecimal monto) {
+        return monto != null && monto.signum() == 0;
+    }
+
+    /** Montos con los que se puede abrir una mesa (los de la lista, o $0 para jugar gratis). */
     public static boolean valido(BigDecimal monto) {
-        if (monto == null || monto.signum() <= 0) return false;
+        if (esGratis(monto)) return true;
+        if (monto == null || monto.signum() < 0) return false;
         try {
             return VALIDOS.contains(monto.intValueExact());
         } catch (ArithmeticException e) {

@@ -16,8 +16,8 @@
 | 2 | ⚠️ **Urgente:** la contraseña de Supabase quedó escrita en un comentario de `application.properties` y el repo es público. Cambiarla en Supabase y borrarla del archivo; revisar que la clave JWT y los datos de pago no tengan valores por defecto reales | US-8.3 | Chico |
 | 3 | 🟡 Registro con **+18 y aceptar términos**. Hecho: fecha de nacimiento en el registro (email y Google), la base rechaza menores de 18 y a las cuentas viejas se les pide antes de depositar o retirar. Falta: checkbox y página de términos y condiciones | US-1.7 (versión mínima de US-9.6) | Chico |
 | 4 | ✅ DNI pedido en el primer depósito o retiro (uno por cuenta). Falta: nombre real del titular | US-9.6 (parcial) | Chico |
-| 5 | Tests de la plata: apostar, premio, comisión, cancelar mesa, abandonar, depósito y retiro | US-8.2 (solo plata) | Medio |
-| 6 | Revisar que recargar la página o cortarse internet te devuelva a tu partida | US-3.9 (verificar) | Chico |
+| 5 | ✅ Tests de la plata: apostar, premio, comisión, cancelar mesa, abandonar, depósito y retiro (29 tests en `src/test/java`) | US-8.2 (solo plata) | Medio |
+| 6 | ✅ Recargar la página o cortarse internet te devuelve a tu partida (y desde cualquier pantalla aparece "Tenés una partida en juego · Volver") | US-3.9 | Chico |
 | 7 | ✅ Filtro de nombres ofensivos al registrarse y al cambiar el nombre (lista en la tabla `trucoclub.palabras_prohibidas`) | US-9.5 | Chico |
 
 ### Muy recomendado (barato y diferencia)
@@ -27,7 +27,7 @@
 | 8 | ✅ Resumen antes de crear la mesa: "Apostás $X, ganás $Y, a Z puntos, comisión 5%" | US-9.3 | Chico |
 | 9 | ✅ "Comisión 5%, la más baja" visible en el inicio y en la sala | US-9.4 | Chico |
 | 10 | ✅ Botón de soporte que abra WhatsApp | US-9.11 (mínima) | Chico |
-| 11 | Ocultar o marcar como "Próximamente" Ranking y Objetivos (hoy son de ejemplo) | — | Chico |
+| 11 | ✅ Ranking y Objetivos marcados como "Muy pronto", sin datos ni premios de ejemplo | — | Chico |
 
 ### Queda para la V2 o más adelante
 Modo gratis, sala privada, torneos, 2 vs 2, flor, ranking, objetivos, avatares, foto de perfil, ficha del rival, filtros y pestañas de la sala, jugar rápido, partidas en juego visibles, Mercado Pago, notificaciones en vivo, persistir partidas ante reinicios (hoy se anulan y se devuelve la plata, lo cual alcanza para la V1).
@@ -59,7 +59,7 @@ TrucoClub es una plataforma para jugar **truco 1 vs 1 por plata**. El jugador ca
 | Base de datos en Supabase (PostgreSQL) | ✅ (MySQL local queda como perfil `mysql`) |
 | Backend desplegado | 🔜 hoy no corre en ningún lado |
 | Partidas que sobreviven a un reinicio del servidor | 🔜 viven en memoria; al reiniciar se anulan y se devuelve la plata |
-| Tests automáticos | 🔜 no hay ninguno |
+| Tests automáticos | 🟡 29 tests de la plata; faltan los del truco |
 
 ---
 
@@ -103,7 +103,8 @@ TrucoClub es una plataforma para jugar **truco 1 vs 1 por plata**. El jugador ca
 - 🔜 **US-3.8** Como jugador quiero poder jugar con flor (opcional al crear la mesa).
   - Se elige "con flor / sin flor" en las opciones de la mesa.
   - Flor, contraflor y contraflor al resto, con sus reglas sobre el envido.
-- 🔜 **US-3.9** Como jugador quiero volver a mi partida si se me corta internet o recargo la página.
+- ✅ **US-3.9** Como jugador quiero volver a mi partida si se me corta internet o recargo la página.
+  - Se reconecta solo ("Reconectando...") y resincroniza el estado cada 5 s. Si estás en otra pantalla, un botón te lleva de vuelta.
   - Al volver, la sala me lleva directo a mi partida en curso con el estado completo.
 - 🔜 **US-3.10** Como jugador no quiero perder una partida a medias si el servidor se reinicia.
   - Guardar el estado de la partida en la base (hoy se anula y se devuelve la plata).
@@ -155,7 +156,9 @@ TrucoClub es una plataforma para jugar **truco 1 vs 1 por plata**. El jugador ca
 - ✅ **US-8.1** Como equipo queremos que el backend se conecte a Supabase (PostgreSQL).
   - Hecho: driver de Postgres, *session pooler*, esquema `trucoclub` (`esquema_supabase.sql`), pool de 5 conexiones y perfil `mysql` para desarrollo local.
   - Falta: activar backups y probarlo en producción.
-- 🔜 **US-8.2** Como equipo queremos tests de la lógica del truco (`Partida`) y de la plata (apuestas, premios, retiros).
+- 🟡 **US-8.2** Como equipo queremos tests de la lógica del truco (`Partida`) y de la plata (apuestas, premios, retiros).
+  - ✅ Plata: `ApuestaServiceTest`, `MovimientoServiceTest`, `MontosMesaTest` (29 tests, sin base de datos).
+  - 🔜 Lógica del truco (`Partida`).
 - 🟡 **US-8.3** Como equipo queremos sacar contraseñas y datos de pago del `application.properties` (todo por variables de entorno).
   - Ya existe `secretos.properties` (fuera de GitHub) para desarrollo y variables de entorno para producción.
   - ⚠️ Pendiente urgente: la contraseña de Supabase sigue escrita en un comentario del archivo y el repo es público. Hay que cambiarla.

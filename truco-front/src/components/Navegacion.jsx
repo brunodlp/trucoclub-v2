@@ -1,5 +1,6 @@
-import { NavLink, useNavigate } from "react-router-dom";
-import { obtenerUsuario, cerrarSesion as salir, esAdmin } from "../config";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { API_URL, obtenerUsuario, cerrarSesion as salir, esAdmin, pedirConSesion } from "../config";
 import { LogoConNombre } from "./Logo";
 import Campana from "./Notificaciones";
 
@@ -47,10 +48,54 @@ const SECCIONES = [
 ];
 
 /** Barra de navegación fija abajo. Los admins ven además la sección Admin. */
+/**
+ * Si el jugador tiene una partida en juego (o su mesa espera rival) y está en otra pantalla
+ * (por ejemplo, recargó la página o volvió después de un corte), le mostramos cómo volver.
+ */
+function useMesaPendiente(activo) {
+  const [estado, setEstado] = useState(null); // { jugando, esperando }
+  useEffect(() => {
+    if (!activo) return;
+    let vivo = true;
+    const revisar = () =>
+      pedirConSesion(`${API_URL}/api/truco/mesas`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((s) => vivo && s && setEstado({ jugando: s.jugando, esperando: s.esperando }))
+        .catch(() => {});
+    revisar();
+    const id = setInterval(revisar, 8000);
+    return () => {
+      vivo = false;
+      clearInterval(id);
+    };
+  }, [activo]);
+  return estado;
+}
+
+function AvisoMesa({ estado }) {
+  const navigate = useNavigate();
+  if (!estado?.jugando && !estado?.esperando) return null;
+  const jugando = !!estado.jugando;
+  return (
+    <button
+      onClick={() => navigate("/juego")}
+      className={`absolute -top-14 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-sm h-11 rounded-full px-4 flex items-center justify-center gap-2 text-sm font-bold shadow-xl shadow-black/40 active:scale-95 transition ${
+        jugando ? "bg-amber-300 text-neutral-900" : "bg-neutral-800 text-white ring-1 ring-white/15"
+      }`}
+    >
+      <span className={`w-2 h-2 rounded-full ${jugando ? "bg-rose-600 animate-pulse" : "bg-emerald-400"}`} />
+      {jugando ? "Tenés una partida en juego · Volver" : "Tu mesa está esperando rival · Ver"}
+    </button>
+  );
+}
+
 export default function Navegacion() {
   const secciones = esAdmin() ? [...SECCIONES, { a: "/admin", nombre: "Admin", Icono: IconoAdmin }] : SECCIONES;
+  const enMesas = useLocation().pathname.startsWith("/juego");
+  const pendiente = useMesaPendiente(!enMesas);
   return (
     <nav className="fixed bottom-0 inset-x-0 z-40 bg-neutral-950/90 backdrop-blur-md border-t border-white/10 pb-[env(safe-area-inset-bottom)]">
+      {!enMesas && <AvisoMesa estado={pendiente} />}
       <div className={`max-w-md mx-auto grid ${secciones.length === 5 ? "grid-cols-5" : "grid-cols-4"}`}>
         {secciones.map(({ a, nombre, Icono }) => (
           <NavLink

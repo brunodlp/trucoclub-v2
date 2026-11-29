@@ -31,12 +31,12 @@ public interface MesaApuestaRepository extends JpaRepository<MesaApuesta, Long> 
     BigDecimal sumarComision(@Param("estado") EstadoMesa estado, @Param("desde") LocalDateTime desde,
                              @Param("hasta") LocalDateTime hasta);
 
-    @Query("select count(m) from MesaApuesta m where m.estado = :estado and m.terminada >= :desde and m.terminada < :hasta")
+    @Query("select count(m) from MesaApuesta m where m.estado = :estado and m.monto > 0 and m.terminada >= :desde and m.terminada < :hasta")
     long contarTerminadas(@Param("estado") EstadoMesa estado, @Param("desde") LocalDateTime desde,
                           @Param("hasta") LocalDateTime hasta);
 
     /** Partidos terminados en un rango, el más nuevo primero. */
-    @Query("select m from MesaApuesta m where m.estado = :estado and m.terminada >= :desde and m.terminada < :hasta "
+    @Query("select m from MesaApuesta m where m.estado = :estado and m.monto > 0 and m.terminada >= :desde and m.terminada < :hasta "
             + "order by m.terminada desc")
     List<MesaApuesta> terminadasEntre(@Param("estado") EstadoMesa estado, @Param("desde") LocalDateTime desde,
                                       @Param("hasta") LocalDateTime hasta);

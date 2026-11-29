@@ -24,6 +24,7 @@ import java.util.Set;
  *  - Entrar:       se descuenta la apuesta del que entra.
  *  - Terminar:     el ganador cobra monto x 2 menos el 5%.
  *  - Al arrancar:  las mesas que quedaron abiertas o a medio jugar se anulan y se devuelve todo.
+ *  - Mesas gratis (monto $0): mismo recorrido, pero no se mueve plata ni quedan movimientos.
  *
  * Cada cambio de saldo deja un Movimiento (APUESTA, PREMIO o DEVOLUCION) que el jugador ve en su lista.
  * Orden de bloqueo: siempre primero la mesa y después el usuario (evita bloqueos cruzados).
@@ -109,8 +110,10 @@ public class ApuestaService {
         String perdedor = ganador.equals(creador) ? rival : creador;
         Usuario uGanador = bloquear(ganador);
         acreditar(uGanador, premio, TipoMovimiento.PREMIO, "Ganaste vs " + perdedor);
-        notificaciones.avisar(uGanador, Notificacion.Tipo.PREMIO,
-                "¡Ganaste " + Plata.formato(premio) + " contra " + perdedor + "!");
+        if (premio.signum() > 0) {
+            notificaciones.avisar(uGanador, Notificacion.Tipo.PREMIO,
+                    "¡Ganaste " + Plata.formato(premio) + " contra " + perdedor + "!");
+        }
 
         mesa.setEstado(EstadoMesa.TERMINADA);
         mesa.setGanador(ganador);
@@ -130,6 +133,12 @@ public class ApuestaService {
     public int anularActivas() {
         List<MesaApuesta> mesas = mesaRepository.findByEstadoIn(ACTIVAS);
         for (MesaApuesta mesa : mesas) {
+            if (MontosMesa.esGratis(mesa.getMonto())) { // gratis: no hay nada que devolver
+                mesa.setEstado(EstadoMesa.ANULADA);
+                mesa.setTerminada(Movimiento.ahora());
+                mesaRepository.save(mesa);
+                continue;
+            }
             String aviso = "Se cortó tu mesa de " + Plata.formato(mesa.getMonto())
                     + " por un reinicio del servidor. Te devolvimos la plata.";
             Usuario creador = bloquear(mesa.getCreador().getUsername());
@@ -150,6 +159,7 @@ public class ApuestaService {
     // ------------------------------------------------------------------ ayudas
 
     private void descontar(Usuario usuario, BigDecimal monto, String detalle) {
+        if (monto.signum() == 0) return; // mesa gratis
         BigDecimal saldo = usuario.getSaldo() == null ? BigDecimal.ZERO : usuario.getSaldo();
         if (saldo.compareTo(monto) < 0) {
             throw error(HttpStatus.CONFLICT, "No te alcanza el saldo para esta mesa.");
@@ -161,6 +171,7 @@ public class ApuestaService {
     }
 
     private void acreditar(Usuario usuario, BigDecimal monto, TipoMovimiento tipo, String detalle) {
+        if (monto.signum() == 0) return; // mesa gratis
         BigDecimal saldo = usuario.getSaldo() == null ? BigDecimal.ZERO : usuario.getSaldo();
         BigDecimal nuevo = saldo.add(monto);
         usuario.setSaldo(nuevo);

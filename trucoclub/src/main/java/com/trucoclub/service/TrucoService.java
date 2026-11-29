@@ -90,7 +90,7 @@ public class TrucoService {
 
     /** Montos que se pueden elegir y el porcentaje de comisión. */
     public Map<String, Object> opciones() {
-        return Map.of("montos", MontosMesa.OPCIONES, "comision", MontosMesa.COMISION_PORCENTAJE);
+        return Map.of("montos", MontosMesa.OPCIONES, "comision", MontosMesa.COMISION_PORCENTAJE, "gratis", true);
     }
 
     /** Lo que ve la pantalla de Mesas. La consulta el front cada 2 segundos. */

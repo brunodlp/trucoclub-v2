@@ -5,7 +5,7 @@ import { Client } from "@stomp/stompjs";
 import { API_URL, WS_URL, obtenerUsuario, obtenerToken, pedirConSesion, cerrarSesion, leerError } from "../config";
 import Mesa from "./truco/Mesa";
 import Navegacion, { Encabezado } from "./Navegacion";
-import { pesos, Hoja, BotonPrincipal, Aviso, ChipComision } from "./plata";
+import { pesos, Hoja, BotonPrincipal, Aviso, useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
 
 const RAPIDOS = [1000, 5000, 10000, 50000, 100000];
 
@@ -18,16 +18,22 @@ async function pedir(url, opciones) {
 
 const mensajeDe = (e) => (e.message === "Failed to fetch" ? "No se pudo conectar con el servidor" : e.message);
 
+/** "$5.000" o "Gratis" para las mesas sin plata. */
+const textoMonto = (v) => (Number(v) === 0 ? "Gratis" : pesos.format(v).replace(",00", ""));
+
 // ==========================================================================
-// Hoja para armar una mesa: monto y a cuántos puntos
+// Hoja para armar una mesa: monto (o gratis) y a cuántos puntos
 // ==========================================================================
 function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
-  const [indice, setIndice] = useState(() => Math.max(0, montos.indexOf(1000)));
+  const [oculto] = useSaldoOculto();
+  // Arranca en $1.000 si le alcanza; si no, en Gratis
+  const [indice, setIndice] = useState(() => (saldo >= 1000 && montos.includes(1000) ? montos.indexOf(1000) : 0));
   const [puntos, setPuntos] = useState(30);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
 
   const monto = montos[indice];
+  const gratis = monto === 0;
   const premio = monto * 2 * (1 - comision / 100);
   const alcanza = saldo >= monto;
 
@@ -60,10 +66,17 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
 
   return (
     <Hoja titulo="Nueva mesa" onCerrar={onCerrar}>
-      <p className="text-xs font-semibold text-white/60 mb-2">¿Cuánto se juega cada uno?</p>
+      <div className="flex items-center justify-between mb-2">
+        <p className="text-xs font-semibold text-white/60">¿Cuánto se juega cada uno?</p>
+        <span className="text-xs font-semibold text-white/60 tabular-nums">
+          Tu saldo <b className="text-white">{saldoVisible(saldo, oculto)}</b>
+        </span>
+      </div>
       <div className="flex items-center gap-3">
         <BotonPaso delta={-1}>−</BotonPaso>
-        <p className="flex-1 text-center text-4xl font-black tracking-tight tabular-nums">{pesos.format(monto).replace(",00", "")}</p>
+        <p className={`flex-1 text-center text-4xl font-black tracking-tight tabular-nums transition ${alcanza ? "" : "text-white/30"} ${gratis ? "text-emerald-300" : ""}`}>
+          {textoMonto(monto)}
+        </p>
         <BotonPaso delta={1}>+</BotonPaso>
       </div>
       <input
@@ -76,26 +89,27 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
         aria-label="Monto"
       />
       <div className="flex gap-2 mt-2 overflow-x-auto -mx-1 px-1 pb-1">
-        {RAPIDOS.map((v) => (
+        {[0, ...RAPIDOS].filter((v) => montos.includes(v)).map((v) => (
           <button
             key={v}
             onClick={() => setIndice(montos.indexOf(v))}
             className={`shrink-0 h-8 px-3 rounded-full text-xs font-semibold transition ${
-              monto === v ? "bg-amber-300 text-neutral-900" : "bg-white/10 hover:bg-white/15"
+              monto === v ? "bg-amber-300 text-neutral-900" : saldo >= v ? "bg-white/10 hover:bg-white/15" : "bg-white/[.04] text-white/30"
             }`}
           >
-            {v >= 1000 ? `${v / 1000}k` : v}
+            {v === 0 ? "Gratis" : v >= 1000 ? `${v / 1000}k` : v}
           </button>
         ))}
       </div>
 
-      <p className="text-xs font-semibold text-white/60 mt-5 mb-2">¿A cuántos puntos?</p>
-      <div className="grid grid-cols-2 p-1 rounded-full bg-white/[.06] ring-1 ring-white/10 text-sm font-bold">
+      <p className={`text-xs font-semibold mt-5 mb-2 transition ${alcanza ? "text-white/60" : "text-white/25"}`}>¿A cuántos puntos?</p>
+      <div className={`grid grid-cols-2 p-1 rounded-full bg-white/[.06] ring-1 ring-white/10 text-sm font-bold transition ${alcanza ? "" : "opacity-30"}`}>
         {[15, 30].map((p) => (
           <button
             key={p}
+            disabled={!alcanza}
             onClick={() => setPuntos(p)}
-            className={`h-10 rounded-full transition ${puntos === p ? "bg-white text-neutral-900" : "text-white/60"}`}
+            className={`h-10 rounded-full transition disabled:cursor-not-allowed ${puntos === p && alcanza ? "bg-white text-neutral-900" : "text-white/60"}`}
           >
             A {p}
           </button>
@@ -103,18 +117,27 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
       </div>
 
       {/* Resumen antes de confirmar */}
-      <div className="mt-5 rounded-2xl bg-white/[.06] ring-1 ring-white/10 px-4 py-3.5">
-        <div className="flex items-center justify-between">
-          <span className="text-sm text-white/60">Si ganás te llevás</span>
-          <span className="text-2xl font-black text-emerald-300 tabular-nums">{pesos.format(premio)}</span>
+      {alcanza && (
+        <div className="mt-5 rounded-2xl bg-white/[.06] ring-1 ring-white/10 px-4 py-3.5">
+          {gratis ? (
+            <p className="text-sm text-white/70 leading-relaxed">
+              <b className="text-emerald-300">Partida gratis</b> · a <b className="text-white">{puntos} puntos</b> · sin flor · no se juega plata
+            </p>
+          ) : (
+            <>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-white/60">Si ganás te llevás</span>
+                <span className="text-2xl font-black text-emerald-300 tabular-nums">{pesos.format(premio)}</span>
+              </div>
+              <p className="mt-2 pt-2 border-t border-white/10 text-xs text-white/55 leading-relaxed">
+                Jugás <b className="text-white">{pesos.format(monto)}</b> · a <b className="text-white">{puntos} puntos</b> · sin flor ·
+                comisión <b className="text-white">{comision}%</b> del pozo
+              </p>
+            </>
+          )}
         </div>
-        <p className="mt-2 pt-2 border-t border-white/10 text-xs text-white/55 leading-relaxed">
-          Jugás <b className="text-white">{pesos.format(monto)}</b> · a <b className="text-white">{puntos} puntos</b> · sin flor ·
-          comisión <b className="text-white">{comision}%</b> del pozo
-        </p>
-      </div>
+      )}
 
-      {!alcanza && <p className="text-sm text-rose-300 mt-3">No te alcanza el saldo ({pesos.format(saldo)}).</p>}
       {error && <p className="text-sm text-rose-300 mt-3">{error}</p>}
 
       <BotonPrincipal
@@ -126,7 +149,9 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
         Crear mesa
       </BotonPrincipal>
       <p className="text-[11px] text-center text-white/40 mt-2">
-        Se descuenta de tu saldo ahora. Si cancelás antes de que entre alguien, te lo devolvemos.
+        {gratis
+          ? "Para practicar: no suma ni descuenta saldo."
+          : "Se descuenta de tu saldo ahora. Si cancelás antes de que entre alguien, te lo devolvemos."}
       </p>
     </Hoja>
   );
@@ -139,11 +164,11 @@ function TarjetaMesa({ m, onJugar }) {
   return (
     <li className="rounded-3xl bg-white/[.05] ring-1 ring-white/10 p-4 flex items-center gap-4">
       <div className="min-w-0 flex-1">
-        <p className="text-2xl font-black tracking-tight tabular-nums">{pesos.format(m.monto).replace(",00", "")}</p>
+        <p className={`text-2xl font-black tracking-tight tabular-nums ${Number(m.monto) === 0 ? "text-emerald-300" : ""}`}>{textoMonto(m.monto)}</p>
         <p className="text-xs text-white/50 mt-0.5 truncate">
           A {m.puntos} · de <span className="text-white/80 font-semibold">{m.creador}</span>
         </p>
-        <p className="text-xs text-emerald-300/90 mt-1 tabular-nums">Premio {pesos.format(m.premio)}</p>
+        <p className="text-xs text-emerald-300/90 mt-1 tabular-nums">{Number(m.monto) === 0 ? "Para practicar" : `Premio ${pesos.format(m.premio)}`}</p>
       </div>
       <button
         onClick={() => onJugar(m)}
@@ -155,6 +180,60 @@ function TarjetaMesa({ m, onJugar }) {
   );
 }
 
+/** Botón "Filtrar" que despliega las opciones de orden. */
+const ORDENES = [
+  ["desc", "Mayor a menor monto"],
+  ["asc", "Menor a mayor monto"],
+];
+
+function MenuFiltro({ orden, onCambiar }) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setAbierto((a) => !a)}
+        className={`h-9 px-3.5 rounded-full text-xs font-semibold flex items-center gap-1.5 ring-1 transition ${
+          abierto ? "bg-white text-neutral-900 ring-white" : "bg-white/[.06] text-white/80 ring-white/10 hover:bg-white/10"
+        }`}
+        aria-expanded={abierto}
+      >
+        <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+          <path d="M4 7h16M7 12h10M10 17h4" />
+        </svg>
+        Filtrar
+      </button>
+      {abierto && (
+        <>
+          {/* tocar afuera cierra el menú */}
+          <div className="fixed inset-0 z-30" onClick={() => setAbierto(false)} />
+          <ul className="absolute right-0 top-11 z-40 w-56 rounded-2xl bg-neutral-900 ring-1 ring-white/15 shadow-2xl shadow-black/60 p-1.5">
+            {ORDENES.map(([clave, texto]) => (
+              <li key={clave}>
+                <button
+                  onClick={() => {
+                    onCambiar(clave);
+                    setAbierto(false);
+                  }}
+                  className={`w-full h-11 px-3 rounded-xl flex items-center justify-between text-sm font-semibold transition ${
+                    orden === clave ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5"
+                  }`}
+                >
+                  {texto}
+                  {orden === clave && (
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m5 12.5 4.5 4.5L19 7.5" />
+                    </svg>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 function MiMesa({ m, onCancelar, cancelando }) {
   return (
     <div className="rounded-3xl p-4 bg-gradient-to-br from-amber-300/15 to-amber-300/[.04] ring-1 ring-amber-300/30 mb-5">
@@ -163,7 +242,7 @@ function MiMesa({ m, onCancelar, cancelando }) {
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-amber-200">Tu mesa · esperando rival</p>
           <p className="text-2xl font-black tracking-tight tabular-nums">
-            {pesos.format(m.monto).replace(",00", "")} <span className="text-sm font-semibold text-white/50">a {m.puntos}</span>
+            {textoMonto(m.monto)} <span className="text-sm font-semibold text-white/50">a {m.puntos}</span>
           </p>
         </div>
         <button
@@ -198,6 +277,7 @@ export default function Juego() {
   const [errorEntrar, setErrorEntrar] = useState("");
   const [cancelando, setCancelando] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [oculto, alternarOculto] = useSaldoOculto();
 
   const [mesa, setMesa] = useState(null); // { mesaId }
   const [vista, setVista] = useState(null);
@@ -241,7 +321,25 @@ export default function Juego() {
   }, [usuario]);
 
   const miMesa = sala?.mesas.find((m) => m.mia);
-  const otras = sala?.mesas.filter((m) => !m.mia) ?? [];
+  // Orden de las mesas: por defecto de mayor a menor monto (se recuerda la elección)
+  const [orden, setOrden] = useState(() => {
+    try {
+      return localStorage.getItem("trucoOrdenMesas") === "asc" ? "asc" : "desc";
+    } catch {
+      return "desc";
+    }
+  });
+  const cambiarOrden = (o) => {
+    setOrden(o);
+    try {
+      localStorage.setItem("trucoOrdenMesas", o);
+    } catch {
+      /* sin almacenamiento */
+    }
+  };
+  const otras = (sala?.mesas.filter((m) => !m.mia) ?? []).sort((a, b) =>
+    orden === "asc" ? Number(a.monto) - Number(b.monto) : Number(b.monto) - Number(a.monto)
+  );
   const saldo = Number(sala?.saldo ?? 0);
 
   const cancelarMiMesa = async () => {
@@ -394,8 +492,10 @@ export default function Juego() {
         <div className="flex items-end justify-between mt-4 mb-5">
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight">Mesas</h1>
-            <p className="text-xs text-white/50 mt-0.5 tabular-nums">Saldo {sala ? pesos.format(saldo) : "…"}</p>
-            {opciones && <ChipComision porcentaje={opciones.comision} className="mt-2" />}
+            <p className="text-xs text-white/50 mt-0.5 tabular-nums flex items-center gap-1.5">
+              Saldo {sala ? saldoVisible(saldo, oculto) : "…"}
+              <BotonOjo oculto={oculto} onClick={alternarOculto} className="w-5 h-5 -my-1" />
+            </p>
           </div>
           <button
             onClick={() => setCreando(true)}
@@ -428,6 +528,13 @@ export default function Juego() {
           </div>
         )}
 
+        {otras.length > 1 && (
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-xs font-semibold text-white/50">{otras.length} mesas</p>
+            <MenuFiltro orden={orden} onCambiar={cambiarOrden} />
+          </div>
+        )}
+
         {otras.length > 0 && (
           <ul className="space-y-3">
             {otras.map((m) => (
@@ -446,7 +553,7 @@ export default function Juego() {
 
       {creando && opciones && (
         <HojaCrear
-          montos={opciones.montos}
+          montos={opciones.gratis ? [0, ...opciones.montos] : opciones.montos}
           comision={opciones.comision}
           saldo={saldo}
           onCerrar={() => setCreando(false)}
@@ -463,8 +570,9 @@ export default function Juego() {
             {[
               ["Contra", aJugar.creador],
               ["A", `${aJugar.puntos} puntos`],
-              ["Ponés", pesos.format(aJugar.monto)],
-              ["Premio si ganás", pesos.format(aJugar.premio)],
+              ["Ponés", textoMonto(aJugar.monto)],
+              ["Premio si ganás", Number(aJugar.monto) === 0 ? "Partida gratis" : pesos.format(aJugar.premio)],
+              ...(Number(aJugar.monto) > 0 ? [["Tu saldo", saldoVisible(saldo, oculto)]] : []),
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between py-2.5 text-sm">
                 <span className="text-white/50">{k}</span>
@@ -473,10 +581,9 @@ export default function Juego() {
             ))}
           </div>
           {miMesa && (
-            <p className="text-xs text-amber-200/90 mb-3">Tu mesa de {pesos.format(miMesa.monto)} se cancela y te devolvemos la plata.</p>
-          )}
-          {saldo + (miMesa ? Number(miMesa.monto) : 0) < Number(aJugar.monto) && (
-            <p className="text-sm text-rose-300 mb-3">No te alcanza el saldo ({pesos.format(saldo)}).</p>
+            <p className="text-xs text-amber-200/90 mb-3">
+              {Number(miMesa.monto) === 0 ? "Tu mesa gratis se cancela." : `Tu mesa de ${pesos.format(miMesa.monto)} se cancela y te devolvemos la plata.`}
+            </p>
           )}
           {errorEntrar && <p className="text-sm text-rose-300 mb-3">{errorEntrar}</p>}
           <div className="space-y-2.5">

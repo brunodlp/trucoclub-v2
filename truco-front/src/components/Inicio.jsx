@@ -6,6 +6,7 @@ import Navegacion, { Encabezado } from "./Navegacion";
 import { pesos, Aviso } from "./plata";
 import { HojaDeposito, HojaRetiro, HojaNombre, HojaDni } from "./HojasPlata";
 import Soporte from "./Soporte";
+import { useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
 
 /** Foto de perfil circular. Si no tiene foto, muestra la inicial. */
 function FotoPerfil({ nombre, url, size = 56 }) {
@@ -33,6 +34,7 @@ export default function Inicio() {
   const [aviso, setAviso] = useState("");
   const [hoja, setHoja] = useState(null); // "deposito" | "retiro" | "nombre" | null
   const [datosPagos, setDatosPagos] = useState(null);
+  const [oculto, alternarOculto] = useSaldoOculto();
 
   const cargarPerfil = useCallback(() => {
     pedirConSesion(`${API_URL}/api/usuarios/yo`)
@@ -126,12 +128,15 @@ export default function Inicio() {
                   <path d="m13.5 6.5 4 4" />
                 </svg>
               </button>
-              <p className="text-xs text-white/50">Saldo disponible</p>
+              <p className="text-xs text-white/50 flex items-center gap-1.5">
+                Saldo disponible
+                <BotonOjo oculto={oculto} onClick={alternarOculto} className="w-5 h-5 -my-1" />
+              </p>
             </div>
           </div>
 
           <p className="mt-4 text-4xl font-black tracking-tight tabular-nums">
-            {perfil ? pesos.format(perfil.saldo ?? 0) : error ? "—" : <span className="inline-block w-40 h-9 rounded-lg bg-white/10 animate-pulse align-middle" />}
+            {perfil ? saldoVisible(perfil.saldo, oculto) : error ? "—" : <span className="inline-block w-40 h-9 rounded-lg bg-white/10 animate-pulse align-middle" />}
           </p>
           {error && <p className="text-xs text-rose-300 mt-1">No se pudo cargar el saldo. ¿Está prendido el servidor?</p>}
 
