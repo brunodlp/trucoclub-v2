@@ -73,6 +73,9 @@ export function traducirError(error) {
   if (m.includes("password should be at least")) return "La contraseña tiene que tener al menos 6 caracteres.";
   if (m.includes("nombre_ocupado")) return "Ese nombre ya lo usa otro jugador.";
   if (m.includes("nombre_invalido")) return "El nombre tiene que tener de 3 a 20 caracteres: letras, números, _ o punto.";
+  if (m.includes("nombre_ofensivo")) return "Ese nombre no está permitido. Elegí otro.";
+  if (m.includes("menor_de_edad")) return "Tenés que ser mayor de 18 años para jugar en TrucoClub.";
+  if (m.includes("edad_invalida")) return "Elegí tu fecha de nacimiento.";
   if (m.includes("dni_ocupado")) return "Ya hay una cuenta con ese DNI.";
   if (m.includes("dni_invalido")) return "El DNI tiene que tener 7 u 8 números.";
   if (m.includes("database error saving new user")) return "No pudimos crear la cuenta. Probá con otro nombre de usuario.";

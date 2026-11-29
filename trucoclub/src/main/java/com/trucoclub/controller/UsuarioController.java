@@ -21,6 +21,7 @@ import java.util.Map;
  *  GET /api/usuarios/yo  -> mi perfil (nombre, foto, saldo, rol). El usuario sale del token,
  *                           así que nadie puede ver el saldo de otro.
  *  POST /api/usuarios/yo/nombre {nombre} -> cambia el nombre de usuario
+ *  POST /api/usuarios/yo/nacimiento {fechaNacimiento: "2000-05-31"} -> la carga (solo si falta; +18)
  *  POST /api/usuarios/yo/dni {dni}       -> carga el DNI (solo si todavía no tiene; después lo cambia un admin)
  */
 @RestController
@@ -40,6 +41,16 @@ public class UsuarioController {
     }
 
     public record CargaDni(String dni) {
+    }
+
+    public record CargaNacimiento(java.time.LocalDate fechaNacimiento) {
+    }
+
+    @PostMapping("/yo/nacimiento")
+    public Map<String, String> cargarNacimiento(@RequestAttribute(AuthInterceptor.ATRIBUTO_USUARIO) String usuario,
+                                                @RequestBody CargaNacimiento pedido) {
+        usuarioService.cargarNacimiento(usuario, pedido == null ? null : pedido.fechaNacimiento());
+        return Map.of("ok", "true");
     }
 
     @PostMapping("/yo/dni")
@@ -66,7 +77,8 @@ public class UsuarioController {
                         u.getSaldo() == null ? BigDecimal.ZERO : u.getSaldo(), // usuarios viejos sin saldo
                         u.getPartidasGanadas() == null ? 0 : u.getPartidasGanadas(),
                         u.getRol().name(),
-                        u.getDni()))
+                        u.getDni(),
+                        u.getFechaNacimiento() == null))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el usuario " + usuario));
     }
 }

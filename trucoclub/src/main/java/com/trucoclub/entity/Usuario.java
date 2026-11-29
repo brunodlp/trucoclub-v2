@@ -37,6 +37,10 @@ public class Usuario {
     @Column(length = 8, unique = true)
     private String dni;
 
+    /** Fecha de nacimiento: solo pueden jugar mayores de 18. */
+    @Column(name = "fecha_nacimiento")
+    private java.time.LocalDate fechaNacimiento;
+
     // NUEVO: rol del usuario. Los que ya existían quedan como JUGADOR.
     @Enumerated(EnumType.STRING)
     @Column(length = 20, columnDefinition = "varchar(20)")
@@ -75,6 +79,8 @@ public class Usuario {
 
     public String getDni() { return dni; }
     public void setDni(String dni) { this.dni = dni; }
+    public java.time.LocalDate getFechaNacimiento() { return fechaNacimiento; }
+    public void setFechaNacimiento(java.time.LocalDate fechaNacimiento) { this.fechaNacimiento = fechaNacimiento; }
     public String getFotoUrl() { return fotoUrl; }
     public void setFotoUrl(String fotoUrl) { this.fotoUrl = fotoUrl; }
 

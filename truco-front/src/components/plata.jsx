@@ -97,6 +97,65 @@ export function Campo({ etiqueta, ayuda, ...props }) {
   );
 }
 
+/** "Comisión 5% · la más baja": se muestra en el inicio y en la sala. */
+export function ChipComision({ porcentaje = 5, className = "" }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 ring-1 ring-emerald-400/25 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 ${className}`}>
+      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+      Comisión {porcentaje}% · la más baja
+    </span>
+  );
+}
+
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+/** "AAAA-MM-DD" a partir de día, mes y año (o "" si falta algo o la fecha no existe, ej. 31 de febrero). */
+export function armarFecha(dia, mes, anio) {
+  if (!dia || !mes || !anio) return "";
+  const d = new Date(Number(anio), Number(mes) - 1, Number(dia));
+  if (d.getMonth() !== Number(mes) - 1) return "";
+  return `${anio}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+}
+
+/** true si la fecha "AAAA-MM-DD" es de alguien con 18 años cumplidos. */
+export function esMayorDeEdad(fecha) {
+  if (!fecha) return false;
+  const [a, m, d] = fecha.split("-").map(Number);
+  const cumple18 = new Date(a + 18, m - 1, d);
+  return cumple18 <= new Date();
+}
+
+/** Fecha de nacimiento con tres desplegables (día, mes, año): más cómodo en el celu que un calendario. */
+export function CampoNacimiento({ onChange }) {
+  const [dia, setDia] = useState("");
+  const [mes, setMes] = useState("");
+  const [anio, setAnio] = useState("");
+  const anioActual = new Date().getFullYear();
+  const cambiar = (d, m, a) => onChange(armarFecha(d, m, a));
+  const clase =
+    "h-12 rounded-2xl bg-white/[.06] ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70 outline-none px-3 text-base [color-scheme:dark]";
+  return (
+    <div>
+      <span className="block text-xs font-semibold text-white/60 mb-1.5">Fecha de nacimiento</span>
+      <div className="grid grid-cols-[1fr_1.6fr_1.2fr] gap-2">
+        <select aria-label="Día" className={clase} value={dia} onChange={(e) => { setDia(e.target.value); cambiar(e.target.value, mes, anio); }} required>
+          <option value="">Día</option>
+          {Array.from({ length: 31 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <select aria-label="Mes" className={clase} value={mes} onChange={(e) => { setMes(e.target.value); cambiar(dia, e.target.value, anio); }} required>
+          <option value="">Mes</option>
+          {MESES.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
+        </select>
+        <select aria-label="Año" className={clase} value={anio} onChange={(e) => { setAnio(e.target.value); cambiar(dia, mes, e.target.value); }} required>
+          <option value="">Año</option>
+          {Array.from({ length: 100 }, (_, i) => anioActual - 18 - i).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </div>
+      <span className="block text-[11px] text-white/40 mt-1.5">Tenés que ser mayor de 18 años.</span>
+    </div>
+  );
+}
+
 /** Texto con botón para copiarlo (alias, CBU, número de operación). */
 export function Copiable({ etiqueta, valor }) {
   const [copiado, setCopiado] = useState(false);

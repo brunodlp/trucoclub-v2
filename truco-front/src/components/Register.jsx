@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { API_URL } from "../config";
 import { supabase } from "../supabase";
-import { Campo, BotonPrincipal, limpiarDni } from "./plata";
+import { Campo, BotonPrincipal, limpiarDni, CampoNacimiento, esMayorDeEdad } from "./plata";
 import { PantallaAcceso, Mensaje, traducirError, cargarPerfil, BotonGoogle } from "./Acceso";
 
 const NOMBRE_VALIDO = /^[A-Za-z0-9_.]{3,20}$/;
@@ -14,6 +14,7 @@ const NOMBRE_VALIDO = /^[A-Za-z0-9_.]{3,20}$/;
 export default function Registro() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ username: "", dni: "", email: "", password: "" });
+  const [nacimiento, setNacimiento] = useState("");
   const [error, setError] = useState("");
   const [enviado, setEnviado] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -27,12 +28,14 @@ export default function Registro() {
     const dni = limpiarDni(form.dni);
     if (!NOMBRE_VALIDO.test(username)) return setError("El nombre tiene que tener de 3 a 20 caracteres: letras, números, _ o punto.");
     if (!/^\d{7,8}$/.test(dni)) return setError("El DNI tiene que tener 7 u 8 números.");
+    if (!nacimiento) return setError("Elegí tu fecha de nacimiento completa.");
+    if (!esMayorDeEdad(nacimiento)) return setError("Tenés que ser mayor de 18 años para jugar en TrucoClub.");
     if (form.password.length < 6) return setError("La contraseña tiene que tener al menos 6 caracteres.");
     setError("");
     setCargando(true);
     try {
       // 1) ¿El nombre y el DNI están libres? (la base lo vuelve a chequear al crear la cuenta)
-      const r = await fetch(`${API_URL}/api/auth/disponible?username=${encodeURIComponent(username)}&dni=${dni}`);
+      const r = await fetch(`${API_URL}/api/auth/disponible?username=${encodeURIComponent(username)}&dni=${dni}&nacimiento=${nacimiento}`);
       if (r.ok) {
         const d = await r.json();
         if (!d.disponible) {
@@ -44,7 +47,7 @@ export default function Registro() {
       const { data, error: err } = await supabase.auth.signUp({
         email,
         password: form.password,
-        options: { data: { username, dni }, emailRedirectTo: window.location.origin },
+        options: { data: { username, dni, fecha_nacimiento: nacimiento }, emailRedirectTo: window.location.origin },
       });
       if (err) {
         setError(traducirError(err));
@@ -114,6 +117,7 @@ export default function Registro() {
           onChange={cambiar}
           required
         />
+        <CampoNacimiento onChange={setNacimiento} />
         <Campo etiqueta="Email" name="email" type="email" autoComplete="email" placeholder="tu@email.com" value={form.email} onChange={cambiar} required />
         <Campo
           etiqueta="Contraseña"

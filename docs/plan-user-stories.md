@@ -14,19 +14,19 @@
 |---|---|---|---|
 | 1 | ✅ Base en Supabase (PostgreSQL) conectada. Falta: backups activados y prueba de punta a punta en producción | US-8.1 | Chico |
 | 2 | ⚠️ **Urgente:** la contraseña de Supabase quedó escrita en un comentario de `application.properties` y el repo es público. Cambiarla en Supabase y borrarla del archivo; revisar que la clave JWT y los datos de pago no tengan valores por defecto reales | US-8.3 | Chico |
-| 3 | Registro con **+18 y aceptar términos** (fecha de nacimiento y checkbox) y página de términos y condiciones. Hoy el alta es con Google o email (Supabase Auth) y no pide edad ni términos | US-1.7 (versión mínima de US-9.6) | Chico |
+| 3 | 🟡 Registro con **+18 y aceptar términos**. Hecho: fecha de nacimiento en el registro (email y Google), la base rechaza menores de 18 y a las cuentas viejas se les pide antes de depositar o retirar. Falta: checkbox y página de términos y condiciones | US-1.7 (versión mínima de US-9.6) | Chico |
 | 4 | ✅ DNI pedido en el primer depósito o retiro (uno por cuenta). Falta: nombre real del titular | US-9.6 (parcial) | Chico |
 | 5 | Tests de la plata: apostar, premio, comisión, cancelar mesa, abandonar, depósito y retiro | US-8.2 (solo plata) | Medio |
 | 6 | Revisar que recargar la página o cortarse internet te devuelva a tu partida | US-3.9 (verificar) | Chico |
-| 7 | Filtro de nombres ofensivos al registrarse y al cambiar el nombre | US-9.5 | Chico |
+| 7 | ✅ Filtro de nombres ofensivos al registrarse y al cambiar el nombre (lista en la tabla `trucoclub.palabras_prohibidas`) | US-9.5 | Chico |
 
 ### Muy recomendado (barato y diferencia)
 
 | # | Qué | Historia | Esfuerzo |
 |---|---|---|---|
-| 8 | Resumen antes de crear la mesa: "Apostás $X, ganás $Y, a Z puntos, comisión 5%" | US-9.3 | Chico |
-| 9 | "Comisión 5%, la más baja" visible en el inicio y en la sala | US-9.4 | Chico |
-| 10 | Botón de soporte que abra WhatsApp | US-9.11 (mínima) | Chico |
+| 8 | ✅ Resumen antes de crear la mesa: "Apostás $X, ganás $Y, a Z puntos, comisión 5%" | US-9.3 | Chico |
+| 9 | ✅ "Comisión 5%, la más baja" visible en el inicio y en la sala | US-9.4 | Chico |
+| 10 | ✅ Botón de soporte que abra WhatsApp | US-9.11 (mínima) | Chico |
 | 11 | Ocultar o marcar como "Próximamente" Ranking y Objetivos (hoy son de ejemplo) | — | Chico |
 
 ### Queda para la V2 o más adelante
@@ -49,7 +49,7 @@ TrucoClub es una plataforma para jugar **truco 1 vs 1 por plata**. El jugador ca
 | Perfil (nombre, saldo, rol) | ✅ — la foto de perfil 🔜 |
 | Sala de mesas con apuesta y comisión | ✅ |
 | Partida en tiempo real (WebSocket): truco, envido, irse al mazo, turno de 15 s | ✅ — la flor 🔜 |
-| Depósitos: el jugador elige el monto, tiene 10 min para transferir y se acredita solo si el CUIT coincide con su DNI | ✅ |
+| Depósitos: el jugador elige el monto, tiene 10 min para transferir y un admin lo aprueba (si vence, se cancela solo) | ✅ |
 | Retiros con aprobación manual | ✅ |
 | DNI por cuenta (se pide en el primer depósito o retiro) | ✅ |
 | Notificaciones | ✅ |
@@ -67,16 +67,19 @@ TrucoClub es una plataforma para jugar **truco 1 vs 1 por plata**. El jugador ca
 
 - ✅ **US-1.1** Como visitante quiero registrarme con Google o con email y elegir mi nombre de usuario para poder jugar.
 - ✅ **US-1.2** Como jugador quiero iniciar sesión y que la sesión dure varios días para no loguearme siempre.
+  - Queda abierta al cerrar el navegador y se vence a los 7 días desde el login (`DIAS_SESION` en `config.js`).
 - ✅ **US-1.3** Como jugador quiero ver mi perfil y mi saldo.
-- ✅ **US-1.4** Como jugador quiero cambiar mi nombre confirmando con mi contraseña.
+- ✅ **US-1.4** Como jugador quiero cambiar mi nombre de usuario.
+  - Sin pedir contraseña (los que entran con Google no tienen). No se puede con una mesa abierta o una partida en juego.
 - 🔜 **US-1.5** Como jugador quiero subir una foto de perfil para que mi rival me reconozca.
   - Acepta JPG/PNG de hasta 2 MB, se recorta cuadrada.
   - Se ve en la sala, en la mesa y en el ranking.
   - El campo `fotoUrl` ya existe en `Usuario`; falta la subida (puede ir a Supabase Storage).
 - 🟡 **US-1.6** Como jugador quiero recuperar mi contraseña si la olvido.
   - El email ya se guarda (Supabase Auth). Falta confirmar que el flujo de recuperación esté activo en el front.
-- 🔜 **US-1.7** Como plataforma quiero que solo se registren mayores de 18 años que acepten los términos.
-  - Checkbox de términos y declaración de edad en el registro, guardados con fecha.
+- 🟡 **US-1.7** Como plataforma quiero que solo se registren mayores de 18 años que acepten los términos.
+  - ✅ Fecha de nacimiento en el registro y en el perfil de Google; menores de 18 rechazados.
+  - 🔜 Checkbox de términos (cuando estén redactados), guardado con fecha.
 
 ## Épica 2 — Sala de mesas y apuestas
 
@@ -111,8 +114,8 @@ TrucoClub es una plataforma para jugar **truco 1 vs 1 por plata**. El jugador ca
 
 - ✅ **US-4.1** Como jugador quiero ver a qué cuenta transferir y los montos mínimos.
 - ✅ **US-4.2** Como jugador quiero elegir el monto a depositar y tener 10 minutos para transferir.
-- ✅ **US-4.2b** Como jugador quiero que mi depósito se acredite solo cuando la transferencia viene de una cuenta a mi nombre (CUIT con mi DNI).
-  - Cada transferencia se acredita una sola vez aunque el aviso llegue repetido.
+- 🟡 **US-4.2b** Como jugador quiero que mi depósito se acredite solo cuando la transferencia viene de una cuenta a mi nombre (CUIT con mi DNI).
+  - La lógica está (Admin → Transferencias: carga manual que acredita por DNI, sin duplicados), pero falta conectar un banco con API que avise las transferencias. Hoy el depósito lo aprueba un admin.
 - ✅ **US-4.2c** Como admin quiero ver las transferencias que no se pudieron identificar, asignarlas a un jugador o marcarlas como devueltas.
 - ✅ **US-4.2d** Como plataforma quiero un DNI por cuenta, pedido en el primer depósito o retiro.
 - ✅ **US-4.3** Como jugador quiero pedir un retiro a mi alias o CBU/CVU (hasta 2 por día).
@@ -167,10 +170,10 @@ TrucoClub es una plataforma para jugar **truco 1 vs 1 por plata**. El jugador ca
   - Las mesas llenas no aparecen en la lista de mesas disponibles.
   - Los filtros se recuerdan entre visitas.
 - 🔜 **US-9.2** Como jugador quiero un botón "Jugar rápido": elijo el monto y me empareja con alguien que esté esperando ese monto o me crea la mesa.
-- 🔜 **US-9.3** Como jugador quiero ver un resumen antes de confirmar la mesa: "Apostás $X, ganás $Y, a Z puntos, sin flor, comisión 5%".
-- 🔜 **US-9.4** Como plataforma quiero comunicar que tenemos la comisión más baja (5% contra el 7% de la competencia) en la sala y en el inicio.
-- 🔜 **US-9.5** Como plataforma quiero filtrar nombres de usuario ofensivos al registrarse y al cambiar el nombre.
-  - El admin puede forzar el cambio de nombre de un usuario.
+- ✅ **US-9.3** Como jugador quiero ver un resumen antes de confirmar la mesa: "Apostás $X, ganás $Y, a Z puntos, sin flor, comisión 5%".
+- ✅ **US-9.4** Como plataforma quiero comunicar que tenemos la comisión más baja (5% contra el 7% de la competencia) en la sala y en el inicio.
+- ✅ **US-9.5** Como plataforma quiero filtrar nombres de usuario ofensivos al registrarse y al cambiar el nombre.
+  - 🔜 El admin puede forzar el cambio de nombre de un usuario.
 - 🔜 **US-9.6** Como jugador quiero verificar mi identidad por pasos: juego gratis sin datos, nombre y fecha de nacimiento para la primera apuesta, y DNI y teléfono para el primer retiro.
   - Reemplaza y amplía la US-1.7.
 - 🔜 **US-9.7** Como jugador nuevo quiero jugar partidas gratis (sin apuesta) para probar la plataforma.
@@ -179,7 +182,7 @@ TrucoClub es una plataforma para jugar **truco 1 vs 1 por plata**. El jugador ca
 - 🔜 **US-9.9** Como jugador quiero elegir un avatar de una galería para tener identidad sin subir una foto.
   - Complementa la US-1.5.
 - 🔜 **US-9.10** Como jugador quiero ver la ficha de mi rival (partidas, % de victorias, nivel) antes de sentarme.
-- 🔜 **US-9.11** Como jugador quiero un botón de soporte siempre visible para consultar por pagos o problemas.
+- ✅ **US-9.11** Como jugador quiero un botón de soporte siempre visible para consultar por pagos o problemas.
 - 🔜 **US-9.12** Como jugador quiero anotarme en torneos de 4 jugadores con inscripción y premio.
   - Eliminación directa, el premio es el pozo menos la comisión.
   - Si un torneo no se llena en X minutos, se devuelven las inscripciones.

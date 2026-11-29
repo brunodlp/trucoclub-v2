@@ -34,16 +34,18 @@ public class AuthController {
 
     @GetMapping("/disponible")
     public Map<String, Object> disponible(@RequestParam(required = false) String username,
-                                          @RequestParam(required = false) String dni) {
+                                          @RequestParam(required = false) String dni,
+                                          @RequestParam(required = false) java.time.LocalDate nacimiento) {
         String problema = usuarioService.problemaConNombre(username);
         if (problema == null && dni != null) problema = usuarioService.problemaConDni(dni);
+        if (problema == null && nacimiento != null) problema = UsuarioService.problemaConNacimiento(nacimiento);
         Map<String, Object> r = new HashMap<>();
         r.put("disponible", problema == null);
         if (problema != null) r.put("motivo", problema);
         return r;
     }
 
-    public record CompletarPerfil(String username) {
+    public record CompletarPerfil(String username, java.time.LocalDate fechaNacimiento) {
     }
 
     @PostMapping("/completar-perfil")
@@ -55,7 +57,8 @@ public class AuthController {
         var datos = verifier.verificarDatos(authorization.substring(7).trim())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Tu sesión venció. Volvé a iniciar sesión."));
         try {
-            Usuario u = usuarioService.crearPerfil(datos.id(), datos.email(), pedido == null ? null : pedido.username());
+            Usuario u = usuarioService.crearPerfil(datos.id(), datos.email(),
+                    pedido == null ? null : pedido.username(), pedido == null ? null : pedido.fechaNacimiento());
             return Map.of("username", u.getUsername());
         } catch (DataIntegrityViolationException e) {
             // dos personas eligiendo el mismo nombre en el mismo instante

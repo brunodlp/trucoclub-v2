@@ -274,6 +274,9 @@ public class MovimientoService {
         if (u.getDni() == null || u.getDni().isBlank()) {
             throw error(HttpStatus.CONFLICT, "Cargá tu DNI antes de depositar o retirar.");
         }
+        if (u.getFechaNacimiento() == null) {
+            throw error(HttpStatus.CONFLICT, "Cargá tu fecha de nacimiento antes de depositar o retirar.");
+        }
     }
 
     private static BigDecimal saldoDe(Usuario u) {

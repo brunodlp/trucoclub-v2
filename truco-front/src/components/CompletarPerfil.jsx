@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL, cerrarSesion } from "../config";
 import { supabase } from "../supabase";
-import { Campo, BotonPrincipal } from "./plata";
+import { Campo, BotonPrincipal, CampoNacimiento, esMayorDeEdad } from "./plata";
 import { PantallaAcceso, Mensaje, cargarPerfil } from "./Acceso";
 
 const NOMBRE_VALIDO = /^[A-Za-z0-9_.]{3,20}$/;
@@ -14,6 +14,7 @@ const NOMBRE_VALIDO = /^[A-Za-z0-9_.]{3,20}$/;
 export default function CompletarPerfil() {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
+  const [nacimiento, setNacimiento] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -30,6 +31,8 @@ export default function CompletarPerfil() {
     e.preventDefault();
     const nombre = username.trim();
     if (!NOMBRE_VALIDO.test(nombre)) return setError("El nombre tiene que tener de 3 a 20 caracteres: letras, números, _ o punto.");
+    if (!nacimiento) return setError("Elegí tu fecha de nacimiento completa.");
+    if (!esMayorDeEdad(nacimiento)) return setError("Tenés que ser mayor de 18 años para jugar en TrucoClub.");
     setError("");
     setCargando(true);
     try {
@@ -40,7 +43,7 @@ export default function CompletarPerfil() {
       const res = await fetch(`${API_URL}/api/auth/completar-perfil`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ username: nombre }),
+        body: JSON.stringify({ username: nombre, fechaNacimiento: nacimiento }),
       });
       if (!res.ok) {
         let mensaje = "No pudimos guardar tu nombre. Probá de nuevo.";
@@ -72,7 +75,7 @@ export default function CompletarPerfil() {
 
   return (
     <PantallaAcceso
-      titulo="Elegí tu nombre de usuario"
+      titulo="Completá tu perfil"
       subtitulo={email ? `Entraste como ${email}` : undefined}
       pie={
         <button onClick={salir} className="font-semibold text-white/60 hover:text-white">
@@ -92,6 +95,7 @@ export default function CompletarPerfil() {
           onChange={(e) => setUsername(e.target.value)}
           required
         />
+        <CampoNacimiento onChange={setNacimiento} />
         <Mensaje texto={error} />
         <BotonPrincipal cargando={cargando} className="bg-amber-300 text-neutral-900 hover:bg-amber-200">
           Empezar a jugar

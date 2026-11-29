@@ -5,7 +5,7 @@ import { Client } from "@stomp/stompjs";
 import { API_URL, WS_URL, obtenerUsuario, obtenerToken, pedirConSesion, cerrarSesion, leerError } from "../config";
 import Mesa from "./truco/Mesa";
 import Navegacion, { Encabezado } from "./Navegacion";
-import { pesos, Hoja, BotonPrincipal, Aviso } from "./plata";
+import { pesos, Hoja, BotonPrincipal, Aviso, ChipComision } from "./plata";
 
 const RAPIDOS = [1000, 5000, 10000, 50000, 100000];
 
@@ -102,9 +102,16 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
         ))}
       </div>
 
-      <div className="mt-5 rounded-2xl bg-white/[.06] ring-1 ring-white/10 px-4 py-3 flex items-center justify-between">
-        <span className="text-sm text-white/60">Premio para el ganador</span>
-        <span className="text-lg font-black text-emerald-300 tabular-nums">{pesos.format(premio)}</span>
+      {/* Resumen antes de confirmar */}
+      <div className="mt-5 rounded-2xl bg-white/[.06] ring-1 ring-white/10 px-4 py-3.5">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-white/60">Si ganás te llevás</span>
+          <span className="text-2xl font-black text-emerald-300 tabular-nums">{pesos.format(premio)}</span>
+        </div>
+        <p className="mt-2 pt-2 border-t border-white/10 text-xs text-white/55 leading-relaxed">
+          Jugás <b className="text-white">{pesos.format(monto)}</b> · a <b className="text-white">{puntos} puntos</b> · sin flor ·
+          comisión <b className="text-white">{comision}%</b> del pozo
+        </p>
       </div>
 
       {!alcanza && <p className="text-sm text-rose-300 mt-3">No te alcanza el saldo ({pesos.format(saldo)}).</p>}
@@ -388,6 +395,7 @@ export default function Juego() {
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight">Mesas</h1>
             <p className="text-xs text-white/50 mt-0.5 tabular-nums">Saldo {sala ? pesos.format(saldo) : "…"}</p>
+            {opciones && <ChipComision porcentaje={opciones.comision} className="mt-2" />}
           </div>
           <button
             onClick={() => setCreando(true)}

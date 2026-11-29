@@ -25,6 +25,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     Optional<Usuario> findByDni(String dni);
 
+    /** true si el nombre tiene una palabra prohibida (la lista está en la tabla trucoclub.palabras_prohibidas). */
+    @Query(value = "select trucoclub.nombre_ofensivo(:nombre)", nativeQuery = true)
+    boolean nombreOfensivo(@Param("nombre") String nombre);
+
     /** Búsqueda del admin por nombre (parte del nombre, sin importar mayúsculas). */
     java.util.List<Usuario> findTop20ByUsernameContainingIgnoreCaseOrderByUsernameAsc(String parte);
 

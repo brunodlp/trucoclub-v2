@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { API_URL, pedirConSesion, leerError, guardarPerfil } from "../config";
-import { Hoja, Campo, Copiable, BotonPrincipal, pesos, leerMonto, limpiarDni, formatoDni } from "./plata";
+import { Hoja, Campo, Copiable, BotonPrincipal, pesos, leerMonto, limpiarDni, formatoDni, CampoNacimiento, esMayorDeEdad } from "./plata";
+import { WHATSAPP_SOPORTE, linkSoporte } from "../config";
+import { mensajeSoporte } from "./Soporte";
 
 async function enviar(ruta, monto, detalle) {
   const res = await pedirConSesion(`${API_URL}/api/movimientos/${ruta}`, {
@@ -222,10 +224,20 @@ export function HojaDeposito({ datos, dni, onCerrar, onSaldo }) {
             {paso === "aprobado"
               ? `Ya tenés ${pesos.format(deposito.monto)} más en tu saldo. ¡A jugar!`
               : paso === "vencido"
-                ? "No vimos la transferencia en los 10 minutos. Si ya la hiciste, escribinos."
+                ? "No vimos la transferencia en los 10 minutos. Si ya la hiciste, escribinos y lo solucionamos."
                 : motivo || "No pudimos confirmar la transferencia."}
           </p>
           <div className="space-y-2.5 mt-5">
+            {paso === "vencido" && WHATSAPP_SOPORTE && (
+              <a
+                href={linkSoporte(mensajeSoporte(`Hice una transferencia de ${pesos.format(deposito.monto)} y se venció el depósito.`))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full h-12 rounded-full font-semibold bg-white/10 hover:bg-white/15 flex items-center justify-center"
+              >
+                Ya transferí: escribir a soporte
+              </a>
+            )}
             {paso !== "aprobado" && (
               <BotonPrincipal type="button" onClick={deNuevo} className="bg-emerald-500 hover:bg-emerald-400">
                 Depositar de nuevo
@@ -371,24 +383,33 @@ export function HojaNombre({ actual, onCerrar, onListo }) {
 }
 
 /** Cargar el DNI (cuentas creadas antes de que se pidiera). Una vez cargado, solo lo cambia un admin. */
-export function HojaDni({ onCerrar, onListo }) {
+/** Datos que faltan para depositar o retirar: DNI y/o fecha de nacimiento (cuentas creadas antes de pedirlos). */
+export function HojaDni({ pideDni = true, pideNacimiento = false, onCerrar, onListo }) {
   const [dni, setDni] = useState("");
+  const [nacimiento, setNacimiento] = useState("");
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
+
+  const mandar = async (ruta, cuerpo) => {
+    const res = await pedirConSesion(`${API_URL}/api/usuarios/yo/${ruta}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpo),
+    });
+    if (!res.ok) throw new Error(await leerError(res));
+  };
 
   const confirmar = async (e) => {
     e.preventDefault();
     const limpio = limpiarDni(dni);
-    if (!/^\d{7,8}$/.test(limpio)) return setError("El DNI tiene que tener 7 u 8 números.");
+    if (pideDni && !/^\d{7,8}$/.test(limpio)) return setError("El DNI tiene que tener 7 u 8 números.");
+    if (pideNacimiento && !nacimiento) return setError("Elegí tu fecha de nacimiento completa.");
+    if (pideNacimiento && !esMayorDeEdad(nacimiento)) return setError("Tenés que ser mayor de 18 años para jugar en TrucoClub.");
     setError("");
     setCargando(true);
     try {
-      const res = await pedirConSesion(`${API_URL}/api/usuarios/yo/dni`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ dni: limpio }),
-      });
-      if (!res.ok) throw new Error(await leerError(res));
+      if (pideNacimiento) await mandar("nacimiento", { fechaNacimiento: nacimiento });
+      if (pideDni) await mandar("dni", { dni: limpio });
       onListo();
     } catch (err) {
       setError(err.message);
@@ -398,26 +419,31 @@ export function HojaDni({ onCerrar, onListo }) {
   };
 
   return (
-    <Hoja titulo="Cargá tu DNI" onCerrar={onCerrar}>
+    <Hoja titulo={pideDni ? "Completá tus datos" : "Tu fecha de nacimiento"} onCerrar={onCerrar}>
       <form onSubmit={confirmar} className="space-y-4">
         <p className="text-sm text-white/60">
-          Lo necesitamos para verificar que los depósitos y retiros sean de una cuenta a tu nombre.
+          {pideDni
+            ? "Los necesitamos para verificar que seas mayor de edad y que los depósitos y retiros sean de una cuenta a tu nombre."
+            : "Necesitamos confirmar que seas mayor de 18 años."}
         </p>
-        <Campo
-          etiqueta="DNI"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={10}
-          placeholder="Solo números"
-          value={dni}
-          onChange={(e) => setDni(e.target.value)}
-          required
-        />
+        {pideNacimiento && <CampoNacimiento onChange={setNacimiento} />}
+        {pideDni && (
+          <Campo
+            etiqueta="DNI"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={10}
+            placeholder="Solo números"
+            value={dni}
+            onChange={(e) => setDni(e.target.value)}
+            required
+          />
+        )}
         {error && <p className="text-sm text-rose-300">{error}</p>}
         <BotonPrincipal cargando={cargando} className="bg-amber-300 text-neutral-900 hover:bg-amber-200">
-          Guardar DNI
+          Guardar
         </BotonPrincipal>
-        <p className="text-[11px] text-center text-white/40">Una vez guardado no se puede cambiar desde la app.</p>
+        <p className="text-[11px] text-center text-white/40">Una vez guardados no se pueden cambiar desde la app.</p>
       </form>
     </Hoja>
   );

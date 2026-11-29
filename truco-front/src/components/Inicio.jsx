@@ -5,6 +5,7 @@ import { Carta } from "./truco/Carta";
 import Navegacion, { Encabezado } from "./Navegacion";
 import { pesos, Aviso } from "./plata";
 import { HojaDeposito, HojaRetiro, HojaNombre, HojaDni } from "./HojasPlata";
+import Soporte from "./Soporte";
 
 /** Foto de perfil circular. Si no tiene foto, muestra la inicial. */
 function FotoPerfil({ nombre, url, size = 56 }) {
@@ -54,11 +55,13 @@ export default function Inicio() {
   }, [usuario, navigate, cargarPerfil]);
 
   const faltaDni = perfil && !perfil.dni;
+  const faltaNacimiento = perfil && perfil.faltaNacimiento;
+  const faltanDatos = faltaDni || faltaNacimiento;
   const [despuesDelDni, setDespuesDelDni] = useState(null); // "deposito" | "retiro"
 
   const abrir = (cual) => {
     // Sin DNI no se puede depositar ni retirar: primero lo carga y después sigue con lo que eligió
-    if (faltaDni) {
+    if (faltanDatos) {
       setDespuesDelDni(cual);
       setHoja("dni");
       return;
@@ -132,7 +135,7 @@ export default function Inicio() {
           </p>
           {error && <p className="text-xs text-rose-300 mt-1">No se pudo cargar el saldo. ¿Está prendido el servidor?</p>}
 
-          {faltaDni && (
+          {faltanDatos && (
             <button
               onClick={() => setHoja("dni")}
               className="mt-4 w-full flex items-center gap-3 rounded-2xl bg-amber-300/10 ring-1 ring-amber-300/30 px-3.5 py-3 text-left"
@@ -143,7 +146,7 @@ export default function Inicio() {
                 <path d="M6.5 15.5c.6-1.2 1.5-1.8 2.5-1.8s1.9.6 2.5 1.8M14 10h4M14 13.5h3" />
               </svg>
               <span className="flex-1 text-sm">
-                <b className="text-amber-100">Cargá tu DNI</b>
+                <b className="text-amber-100">{faltaDni ? "Completá tus datos" : "Cargá tu fecha de nacimiento"}</b>
                 <span className="block text-xs text-white/55">Lo necesitás para depositar y retirar.</span>
               </span>
               <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 text-white/40" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -169,6 +172,8 @@ export default function Inicio() {
             </button>
           </div>
         </section>
+
+        <Soporte />
       </main>
 
       {hoja === "deposito" && <HojaDeposito datos={datosPagos} dni={perfil?.dni} onCerrar={() => setHoja(null)} onSaldo={cargarPerfil} />}
@@ -177,6 +182,8 @@ export default function Inicio() {
       )}
       {hoja === "dni" && (
         <HojaDni
+          pideDni={!!faltaDni}
+          pideNacimiento={!!faltaNacimiento}
           onCerrar={() => {
             setHoja(null);
             setDespuesDelDni(null);
@@ -184,12 +191,12 @@ export default function Inicio() {
           onListo={() => {
             const siguiente = despuesDelDni;
             setDespuesDelDni(null);
-            setPerfil((p) => (p ? { ...p, dni: "ok" } : p)); // ya tiene DNI (el perfil se recarga igual)
+            setPerfil((p) => (p ? { ...p, dni: p.dni || "ok", faltaNacimiento: false } : p)); // (el perfil se recarga igual)
             cargarPerfil();
             if (siguiente) {
               setHoja(null);
               setTimeout(() => abrirSinDni(siguiente), 0);
-            } else listo("DNI guardado. Ya podés depositar y retirar.");
+            } else listo("Datos guardados. Ya podés depositar y retirar.");
           }}
         />
       )}

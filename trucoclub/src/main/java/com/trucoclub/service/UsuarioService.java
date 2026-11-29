@@ -42,8 +42,45 @@ public class UsuarioService {
     public String problemaConNombre(String nombre) {
         String n = nombre == null ? "" : nombre.trim();
         if (!NOMBRE_VALIDO.matcher(n).matches()) return REGLA_NOMBRE;
+        if (esOfensivo(n)) return NOMBRE_NO_PERMITIDO;
         if (usuarioRepository.existsByUsernameIgnoreCase(n)) return "Ese nombre ya lo usa otro jugador.";
         return null;
+    }
+
+    public static final String NOMBRE_NO_PERMITIDO = "Ese nombre no está permitido. Elegí otro.";
+
+    /** Filtro de nombres ofensivos (la lista de palabras vive en la base, así se agregan sin tocar el código). */
+    private boolean esOfensivo(String nombre) {
+        try {
+            return usuarioRepository.nombreOfensivo(nombre);
+        } catch (RuntimeException e) {
+            return false; // base sin la función (ej. MySQL local): no bloqueamos
+        }
+    }
+
+    public static final int EDAD_MINIMA = 18;
+
+    /** null si la fecha de nacimiento sirve (mayor de 18), o el motivo por el que no. */
+    public static String problemaConNacimiento(java.time.LocalDate fecha) {
+        if (fecha == null) return "Poné tu fecha de nacimiento.";
+        java.time.LocalDate hoy = com.trucoclub.entity.Movimiento.ahora().toLocalDate();
+        if (fecha.isBefore(java.time.LocalDate.of(1900, 1, 1)) || fecha.isAfter(hoy)) return "Esa fecha de nacimiento no es válida.";
+        if (fecha.plusYears(EDAD_MINIMA).isAfter(hoy)) return "Tenés que ser mayor de 18 años para jugar en TrucoClub.";
+        return null;
+    }
+
+    /** Carga la fecha de nacimiento de una cuenta que no la tiene (las creadas antes de pedirla). */
+    @Transactional
+    public Usuario cargarNacimiento(String username, java.time.LocalDate fecha) {
+        Usuario usuario = usuarioRepository.buscarParaActualizarSaldo(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el usuario"));
+        if (usuario.getFechaNacimiento() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tu fecha de nacimiento ya está cargada.");
+        }
+        String problema = problemaConNacimiento(fecha);
+        if (problema != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, problema);
+        usuario.setFechaNacimiento(fecha);
+        return usuarioRepository.save(usuario);
     }
 
     /**
@@ -51,12 +88,14 @@ public class UsuarioService {
      * su nombre de usuario. El DNI se le pide después, la primera vez que deposita o retira.
      */
     @Transactional
-    public Usuario crearPerfil(java.util.UUID authId, String email, String nombre) {
+    public Usuario crearPerfil(java.util.UUID authId, String email, String nombre, java.time.LocalDate nacimiento) {
         if (usuarioRepository.findByAuthId(authId).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya elegiste tu nombre de usuario.");
         }
         String problema = problemaConNombre(nombre);
         if (problema != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, problema);
+        String problemaEdad = problemaConNacimiento(nacimiento);
+        if (problemaEdad != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, problemaEdad);
         if (email == null || email.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tu cuenta no tiene email. Probá registrarte con email y contraseña.");
         }
@@ -67,6 +106,7 @@ public class UsuarioService {
         u.setAuthId(authId);
         u.setUsername(nombre.trim());
         u.setEmail(email);
+        u.setFechaNacimiento(nacimiento);
         u.setFechaRegistro(com.trucoclub.entity.Movimiento.ahora());
         return usuarioRepository.save(u);
     }
@@ -115,6 +155,7 @@ public class UsuarioService {
         if (!NOMBRE_VALIDO.matcher(nombre).matches()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, REGLA_NOMBRE);
         }
+        if (esOfensivo(nombre)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, NOMBRE_NO_PERMITIDO);
         Usuario usuario = usuarioRepository.buscarParaActualizarSaldo(actual)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el usuario"));
         if (nombre.equals(usuario.getUsername())) {

@@ -207,3 +207,34 @@ create table if not exists trucoclub.transferencias_entrantes (
 );
 create index if not exists idx_transferencias_estado on trucoclub.transferencias_entrantes (estado, id);
 alter table trucoclub.transferencias_entrantes enable row level security;
+
+-- ===================== Edad (+18) y nombres prohibidos =====================
+alter table trucoclub.usuarios add column if not exists fecha_nacimiento date;
+
+-- entera=false: no puede aparecer en ningún lado del nombre; entera=true: solo como palabra suelta.
+create table if not exists trucoclub.palabras_prohibidas (
+    palabra varchar(40) primary key,
+    entera  boolean not null default false
+);
+alter table trucoclub.palabras_prohibidas enable row level security;
+-- (la lista inicial se cargó con la migración "edad_y_nombres_prohibidos"; para sumar una:
+--  insert into trucoclub.palabras_prohibidas values ('palabra', false);)
+
+create or replace function trucoclub.normalizar_nombre(nombre text) returns text
+language sql immutable set search_path to '' as $$
+  select regexp_replace(
+           translate(lower(coalesce(nombre, '')), 'áéíóúüñ0134578@$', 'aeiouunoieastbas'),
+           '[^a-z]+', ' ', 'g')
+$$;
+
+create or replace function trucoclub.nombre_ofensivo(nombre text) returns boolean
+language sql stable set search_path to '' as $$
+  with n as (select trucoclub.normalizar_nombre(nombre) as separado)
+  select exists (
+    select 1 from trucoclub.palabras_prohibidas p, n
+    where (not p.entera and position(p.palabra in replace(n.separado, ' ', '')) > 0)
+       or (p.entera and p.palabra = any (regexp_split_to_array(trim(n.separado), ' ')))
+  )
+$$;
+-- El trigger crear_perfil_de_usuario ahora también rechaza NOMBRE_OFENSIVO y MENOR_DE_EDAD
+-- y guarda fecha_nacimiento (viene en los datos del registro como "fecha_nacimiento").

@@ -6,5 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? "https://wnywcpoplqzsdanywgdg.supabase.co";
 export const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_LOEUpDf5YcZ5nuFa5ZEbkg_0oSuvzBn";
 
-// supabase-js guarda la sesión en el navegador y renueva el token solo antes de que venza.
+// La sesión se guarda en el navegador (localStorage): si cerrás y volvés a abrir, seguís adentro.
+// Mientras la usás, supabase-js renueva el token solo. Igual, a los DIAS_SESION días desde que
+// iniciaste sesión te pide entrar de nuevo (ver config.js).
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
