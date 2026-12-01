@@ -538,11 +538,12 @@ public class Partida {
         Jugador ganador = (j == jugador1) ? jugador2 : jugador1;
         int puntosACobrar;
 
-        // Irse al mazo en vez de contestar un truco nunca paga menos que decir "no quiero"
-        int valorNoQuiero = (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_TRUCO) ? puntosPropuestosTruco - 1 : 0;
-
+        // 0. Irse al mazo en vez de contestar un truco vale lo mismo que decir "no quiero"
+        if (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_TRUCO) {
+            puntosACobrar = this.puntosPropuestosTruco - 1;
+        }
         // 1. Si el truco ya se aceptó y vale más de 1, SIEMPRE se cobra el valor del Truco
-        if (this.puntosEnJuegoTruco > 1) {
+        else if (this.puntosEnJuegoTruco > 1) {
             puntosACobrar = this.puntosEnJuegoTruco;
             System.out.println("🏳️ " + j.getNombre() + " se fue al mazo con apuestas hechas. El rival gana " + puntosACobrar);
         }
@@ -557,7 +558,6 @@ public class Partida {
             System.out.println("🏳️ " + j.getNombre() + " se fue al mazo. El rival gana " + puntosACobrar);
         }
 
-        puntosACobrar = Math.max(puntosACobrar, valorNoQuiero);
         decir(j, "ME VOY AL MAZO");
         this.ultimoEvento = "";
         finalizarRonda(ganador, puntosACobrar);

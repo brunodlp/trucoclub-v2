@@ -337,12 +337,10 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
       botones.push(<Boton key="fe" disabled={bloqueado} tono="envido" onClick={() => acciones.responder("falta envido")}>Falta envido</Boton>);
   }
 
+  // Contra un truco no hay "No quiero": irse al mazo vale lo mismo
   if (meTocaResponder && estado === "ESPERANDO_RESPUESTA_TRUCO") {
     const g = vista.ultimoGrito;
-    botones.push(
-      <Boton key="q" disabled={bloqueado} tono="quiero" onClick={() => acciones.responder("quiero")}>Quiero</Boton>,
-      <Boton key="nq" disabled={bloqueado} tono="noquiero" onClick={() => acciones.responder("no quiero")}>No quiero</Boton>,
-    );
+    botones.push(<Boton key="q" disabled={bloqueado} tono="quiero" onClick={() => acciones.responder("quiero")}>Quiero</Boton>);
     if (g === "TRUCO")
       botones.push(<Boton key="rt" disabled={bloqueado} tono="truco" onClick={() => acciones.responder("retruco")}>Retruco</Boton>);
     if (g === "RETRUCO")

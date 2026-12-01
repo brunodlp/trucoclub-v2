@@ -429,7 +429,7 @@ class PartidaTest {
     }
 
     @TestFactory
-    @DisplayName("irse al mazo ante un canto de truco no puede salir más barato que decir no quiero")
+    @DisplayName("irse al mazo ante un canto de truco vale lo mismo que decir no quiero")
     List<DynamicTest> mazoRespondiendoUnTruco() {
         List<DynamicTest> tests = new ArrayList<>();
         for (boolean primeraBaza : new boolean[]{true, false})
@@ -448,8 +448,7 @@ class PartidaTest {
                         p.responder(canta, NIVELES[i]);
                     }
                     p.irseAlMazo(otro(p, canta));
-                    assertTrue(canta.getPuntos() >= nivel,
-                            "al mazo pagó " + canta.getPuntos() + " y el no quiero paga " + nivel);
+                    assertEquals(nivel, canta.getPuntos());
                 }));
             }
         return tests;
