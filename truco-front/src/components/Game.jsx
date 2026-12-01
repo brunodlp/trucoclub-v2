@@ -8,7 +8,6 @@ import Navegacion, { Encabezado } from "./Navegacion";
 import PreferenciaMovimiento from "./PreferenciaMovimiento";
 import { pesos, Hoja, BotonPrincipal, Aviso, useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
 
-const RAPIDOS = [1000, 5000, 10000, 50000, 100000];
 
 async function pedir(url, opciones) {
   const res = await pedirConSesion(url, opciones);
@@ -67,55 +66,54 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
     </button>
   );
 
+  // Atajos: Gratis, 1k, 5k, 10k y Todo (lo más alto que alcanza el saldo)
+  const atajos = [
+    ["Gratis", montos.indexOf(0)],
+    ["1k", montos.indexOf(1000)],
+    ["5k", montos.indexOf(5000)],
+    ["10k", montos.indexOf(10000)],
+    ["Todo", indiceTodo > 0 ? indiceTodo : -1],
+  ];
+
   return (
     <Hoja titulo="Nueva mesa" onCerrar={onCerrar}>
-      <div className="flex items-center justify-between mb-2">
-        <p className="text-xs font-semibold text-white/60">¿Cuánto se juega cada uno?</p>
-        <span className="text-xs font-semibold text-white/60 tabular-nums">
-          Tu saldo <b className="text-white">{saldoVisible(saldo, oculto)}</b>
-        </span>
-      </div>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 mt-2">
         <BotonPaso delta={-1}>−</BotonPaso>
-        <p className={`flex-1 text-center text-4xl font-black tracking-tight tabular-nums transition ${alcanza ? "" : "text-white/30"} ${gratis ? "text-emerald-300" : ""}`}>
-          {textoMonto(monto)}
-        </p>
+        <div className="flex-1 text-center">
+          <p className={`text-4xl font-black tracking-tight tabular-nums transition ${gratis ? "text-emerald-300" : alcanza ? "" : "text-white/30"}`}>
+            {textoMonto(monto)}
+          </p>
+          <p className="text-xs text-white/45 mt-1.5 tabular-nums">Saldo {saldoVisible(saldo, oculto)}</p>
+        </div>
         <BotonPaso delta={1}>+</BotonPaso>
       </div>
+
       <input
         type="range"
         min={0}
         max={montos.length - 1}
         value={indice}
         onChange={(e) => setIndice(Number(e.target.value))}
-        className="w-full mt-4 accent-amber-300"
+        className="w-full mt-7 accent-amber-300"
         aria-label="Monto"
       />
-      <div className="flex gap-2 mt-2 overflow-x-auto -mx-1 px-1 pb-1">
-        {indiceTodo > 0 && (
+
+      <div className="grid grid-cols-5 gap-2 mt-5">
+        {atajos.map(([texto, i]) => (
           <button
-            onClick={() => setIndice(indiceTodo)}
-            className={`shrink-0 h-8 px-3 rounded-full text-xs font-semibold transition ${
-              indice === indiceTodo ? "bg-amber-300 text-neutral-900" : "bg-white/10 hover:bg-white/15"
+            key={texto}
+            disabled={i < 0}
+            onClick={() => setIndice(i)}
+            className={`h-9 rounded-full text-xs font-semibold transition disabled:opacity-25 ${
+              indice === i ? "bg-amber-300 text-neutral-900" : "bg-white/[.07] hover:bg-white/15"
             }`}
           >
-            Todo
-          </button>
-        )}
-        {[0, ...RAPIDOS].filter((v) => montos.includes(v)).map((v) => (
-          <button
-            key={v}
-            onClick={() => setIndice(montos.indexOf(v))}
-            className={`shrink-0 h-8 px-3 rounded-full text-xs font-semibold transition ${
-              monto === v ? "bg-amber-300 text-neutral-900" : saldo >= v ? "bg-white/10 hover:bg-white/15" : "bg-white/[.04] text-white/30"
-            }`}
-          >
-            {v === 0 ? "Gratis" : v >= 1000 ? `${v / 1000}k` : v}
+            {texto}
           </button>
         ))}
       </div>
 
-      <p className={`text-xs font-semibold mt-5 mb-2 transition ${alcanza ? "text-white/60" : "text-white/25"}`}>¿A cuántos puntos?</p>
+      <p className={`text-xs font-semibold mt-8 mb-2.5 transition ${alcanza ? "text-white/60" : "text-white/25"}`}>¿A cuántos puntos?</p>
       <div className={`grid grid-cols-2 p-1 rounded-full bg-white/[.06] ring-1 ring-white/10 text-sm font-bold transition ${alcanza ? "" : "opacity-30"}`}>
         {[15, 30].map((p) => (
           <button
@@ -129,43 +127,28 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
         ))}
       </div>
 
-      {/* Resumen antes de confirmar */}
-      {alcanza && (
-        <div className="mt-5 rounded-2xl bg-white/[.06] ring-1 ring-white/10 px-4 py-3.5">
-          {gratis ? (
-            <p className="text-sm text-white/70 leading-relaxed">
-              <b className="text-emerald-300">Partida gratis</b> · a <b className="text-white">{puntos} puntos</b> · sin flor · no se juega plata
-            </p>
-          ) : (
-            <>
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-white/60">Si ganás te llevás</span>
-                <span className="text-2xl font-black text-emerald-300 tabular-nums">{pesos.format(premio)}</span>
-              </div>
-              <p className="mt-2 pt-2 border-t border-white/10 text-xs text-white/55 leading-relaxed">
-                Jugás <b className="text-white">{pesos.format(monto)}</b> · a <b className="text-white">{puntos} puntos</b> · sin flor ·
-                comisión <b className="text-white">{comision}%</b> del pozo
-              </p>
-            </>
-          )}
-        </div>
-      )}
+      {/* Lo que se gana (o que es para practicar) */}
+      <p className={`mt-8 text-center text-sm text-white/60 min-h-5 transition ${alcanza ? "" : "opacity-30"}`}>
+        {gratis ? (
+          "Partida para practicar, sin plata"
+        ) : (
+          <>
+            Si ganás te llevás <b className="text-emerald-300 text-base tabular-nums">{pesos.format(premio).replace(",00", "")}</b>
+            <span className="text-white/35"> · comisión {comision}%</span>
+          </>
+        )}
+      </p>
 
-      {error && <p className="text-sm text-rose-300 mt-3">{error}</p>}
+      {error && <p className="text-sm text-rose-300 mt-3 text-center">{error}</p>}
 
       <BotonPrincipal
         cargando={cargando}
         disabled={!alcanza}
         onClick={crear}
-        className="mt-4 bg-amber-300 text-neutral-900 hover:bg-amber-200"
+        className="mt-5 mb-2 bg-amber-300 text-neutral-900 hover:bg-amber-200"
       >
         Crear mesa
       </BotonPrincipal>
-      <p className="text-[11px] text-center text-white/60 mt-2">
-        {gratis
-          ? "Para practicar: no suma ni descuenta saldo."
-          : "Se descuenta de tu saldo ahora. Si cancelás antes de que entre alguien, te lo devolvemos."}
-      </p>
     </Hoja>
   );
 }

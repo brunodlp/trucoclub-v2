@@ -43,7 +43,7 @@ function BotonJugar({ onClick }) {
       </span>
       <span className="relative flex-1 min-w-0">
         <span className="block text-2xl font-black tracking-tight leading-none">Jugar</span>
-        <span className="block mt-1 text-xs font-semibold text-neutral-900/65">Gratis o por plata · a 15 o 30</span>
+        <span className="block mt-1 text-xs font-semibold text-neutral-900/65">Desafiá a otros jugadores en vivo</span>
       </span>
       <span className="relative w-10 h-10 shrink-0 rounded-full bg-neutral-900/10 grid place-items-center transition group-hover:translate-x-0.5">
         <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
