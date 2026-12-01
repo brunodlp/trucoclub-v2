@@ -32,8 +32,8 @@ const RESULTADO = {
   PERDIO: { texto: "Perdió", clase: "text-rose-300" },
   JUGANDO: { texto: "Jugando", clase: "text-amber-200" },
   ESPERANDO: { texto: "Esperando", clase: "text-amber-200" },
-  CANCELADA: { texto: "Cancelada", clase: "text-white/40" },
-  ANULADA: { texto: "Anulada", clase: "text-white/40" },
+  CANCELADA: { texto: "Cancelada", clase: "text-white/60" },
+  ANULADA: { texto: "Anulada", clase: "text-white/60" },
 };
 
 // --------------------------------------------------------------- ficha
@@ -119,11 +119,11 @@ function Ficha({ id, onVolver, onCambio }) {
               <h2 className="text-xl font-extrabold tracking-tight truncate">{f.username}</h2>
               <Insignias rol={f.rol} bloqueado={f.bloqueado} />
             </div>
-            <p className="text-xs text-white/45 mt-0.5 break-all">{f.email}</p>
+            <p className="text-xs text-white/60 mt-0.5 break-all">{f.email}</p>
             <p className="text-xs mt-0.5">
               {f.dni ? <span className="text-white/75 font-semibold">DNI {formatoDni(f.dni)}</span> : <span className="text-rose-300">Sin DNI cargado</span>}
             </p>
-            {f.registrado && <p className="text-[11px] text-white/35 mt-0.5">Se registró el {formatearFecha(f.registrado)}</p>}
+            {f.registrado && <p className="text-[11px] text-white/60 mt-0.5">Se registró el {formatearFecha(f.registrado)}</p>}
           </div>
         </div>
         {f.bloqueado && f.motivoBloqueo && <p className="text-xs text-rose-300/90 mt-2">Motivo: {f.motivoBloqueo}</p>}
@@ -131,7 +131,7 @@ function Ficha({ id, onVolver, onCambio }) {
         <dl className="grid grid-cols-2 gap-2 mt-4">
           {datos.map(([k, v]) => (
             <div key={k} className="rounded-2xl bg-black/20 px-3 py-2.5">
-              <dt className="text-[11px] text-white/45">{k}</dt>
+              <dt className="text-[11px] text-white/60">{k}</dt>
               <dd className="font-bold tabular-nums mt-0.5 text-sm">{v}</dd>
             </div>
           ))}
@@ -172,7 +172,7 @@ function Ficha({ id, onVolver, onCambio }) {
 
       {lista === "movimientos" &&
         (f.movimientos.length === 0 ? (
-          <p className="text-sm text-white/45 text-center py-8">Sin movimientos.</p>
+          <p className="text-sm text-white/60 text-center py-8">Sin movimientos.</p>
         ) : (
           <ul className="rounded-3xl bg-white/[.04] ring-1 ring-white/10 px-4 divide-y divide-white/10">
             {f.movimientos.map((m) => {
@@ -191,7 +191,7 @@ function Ficha({ id, onVolver, onCambio }) {
                     </div>
                     <div className="flex items-center gap-2 mt-1">
                       {!deMesa && <EstadoChip estado={m.estado} />}
-                      <span className="text-[11px] text-white/40 truncate">
+                      <span className="text-[11px] text-white/60 truncate">
                         {formatearFecha(m.creado)} · {m.detalle}
                       </span>
                     </div>
@@ -204,7 +204,7 @@ function Ficha({ id, onVolver, onCambio }) {
 
       {lista === "partidas" &&
         (f.partidas.length === 0 ? (
-          <p className="text-sm text-white/45 text-center py-8">Todavía no jugó.</p>
+          <p className="text-sm text-white/60 text-center py-8">Todavía no jugó.</p>
         ) : (
           <ul className="rounded-3xl bg-white/[.04] ring-1 ring-white/10 px-4 divide-y divide-white/10">
             {f.partidas.map((p) => {
@@ -221,7 +221,7 @@ function Ficha({ id, onVolver, onCambio }) {
                         <span className="text-white/50">Sin rival</span>
                       )}
                     </p>
-                    <p className="text-[11px] text-white/40 tabular-nums">
+                    <p className="text-[11px] text-white/60 tabular-nums">
                       {formatearFecha(p.fecha)} · {sinCentavos(p.monto)} a {p.puntos}
                     </p>
                   </div>
@@ -250,7 +250,7 @@ function Ficha({ id, onVolver, onCambio }) {
                 maxLength={200}
                 onChange={(ev) => setMotivo(ev.target.value)}
                 placeholder="Ej: uso de varias cuentas"
-                className="w-full h-12 rounded-2xl bg-white/[.06] ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70 outline-none px-4 placeholder:text-white/25"
+                className="w-full h-12 rounded-2xl bg-white/[.06] ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70 outline-none px-4 placeholder:text-white/50"
               />
             </label>
           )}
@@ -312,16 +312,16 @@ export default function AdminJugadores() {
           placeholder="Buscar por nombre de usuario"
           autoCapitalize="none"
           autoCorrect="off"
-          className="w-full h-12 rounded-2xl bg-white/[.06] ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70 outline-none pl-11 pr-4 placeholder:text-white/30"
+          className="w-full h-12 rounded-2xl bg-white/[.06] ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70 outline-none pl-11 pr-4 placeholder:text-white/50"
         />
       </div>
-      {!texto && lista && <p className="text-[11px] text-white/40 mb-2 px-1">Últimos registrados</p>}
+      {!texto && lista && <p className="text-[11px] text-white/60 mb-2 px-1">Últimos registrados</p>}
       {error && <p className="text-sm text-rose-300">{error}</p>}
 
       {lista === null && !error ? (
         <div className="h-48 rounded-3xl bg-white/5 animate-pulse" />
       ) : lista?.length === 0 ? (
-        <p className="text-sm text-white/45 text-center py-10">No hay jugadores con ese nombre.</p>
+        <p className="text-sm text-white/60 text-center py-10">No hay jugadores con ese nombre.</p>
       ) : (
         <ul className="rounded-3xl bg-white/[.04] ring-1 ring-white/10 px-2 divide-y divide-white/10">
           {lista?.map((u) => (
@@ -335,7 +335,7 @@ export default function AdminJugadores() {
                     <span className="font-semibold truncate">{u.username}</span>
                     <Insignias rol={u.rol} bloqueado={u.bloqueado} />
                   </div>
-                  <p className="text-xs text-white/45 tabular-nums">{pesos.format(u.saldo)}</p>
+                  <p className="text-xs text-white/60 tabular-nums">{pesos.format(u.saldo)}</p>
                 </div>
                 <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 text-white/30" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="m9 6 6 6-6 6" />

@@ -162,7 +162,7 @@ export function HojaDeposito({ datos, dni, onCerrar, onSaldo }) {
           </div>
           {error && <p className="text-sm text-rose-300">{error}</p>}
           <BotonPrincipal cargando={cargando} className="bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600">Seguir</BotonPrincipal>
-          <p className="text-[11px] text-center text-white/40">Vas a tener 10 minutos para hacer la transferencia.</p>
+          <p className="text-[11px] text-center text-white/60">Vas a tener 10 minutos para hacer la transferencia.</p>
         </form>
       ) : paso === "transferir" ? (
         <div className="space-y-4 pb-2">
@@ -182,7 +182,7 @@ export function HojaDeposito({ datos, dni, onCerrar, onSaldo }) {
             {datos.cbu && <Copiable etiqueta="CBU / CVU" valor={datos.cbu} />}
             {datos.titular && (
               <div className="py-2.5">
-                <p className="text-[11px] text-white/45">Titular</p>
+                <p className="text-[11px] text-white/60">Titular</p>
                 <p className="font-semibold">{datos.titular}</p>
               </div>
             )}
@@ -318,7 +318,7 @@ export function HojaRetiro({ datos, saldo, onCerrar, onListo }) {
         <BotonPrincipal cargando={cargando} disabled={saldo <= 0} className="bg-white text-neutral-900 hover:bg-white/90">
           Pedir retiro
         </BotonPrincipal>
-        <p className="text-[11px] text-center text-white/40">
+        <p className="text-[11px] text-center text-white/60">
           El monto se descuenta ahora. Si se cancela o se rechaza, vuelve a tu saldo.
           {datos?.retirosPorDia ? ` Podés pedir hasta ${datos.retirosPorDia} retiros por día.` : ""}
         </p>
@@ -374,7 +374,7 @@ export function HojaNombre({ actual, onCerrar, onListo }) {
         <BotonPrincipal cargando={cargando} className="bg-white text-neutral-900 hover:bg-white/90">
           Guardar
         </BotonPrincipal>
-        <p className="text-[11px] text-center text-white/40">
+        <p className="text-[11px] text-center text-white/60">
           Tu saldo y tus movimientos no cambian. No se puede cambiar con una mesa abierta o en juego.
         </p>
       </form>
@@ -443,7 +443,7 @@ export function HojaDni({ pideDni = true, pideNacimiento = false, onCerrar, onLi
         <BotonPrincipal cargando={cargando} className="bg-amber-300 text-neutral-900 hover:bg-amber-200">
           Guardar
         </BotonPrincipal>
-        <p className="text-[11px] text-center text-white/40">Una vez guardados no se pueden cambiar desde la app.</p>
+        <p className="text-[11px] text-center text-white/60">Una vez guardados no se pueden cambiar desde la app.</p>
       </form>
     </Hoja>
   );

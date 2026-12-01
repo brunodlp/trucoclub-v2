@@ -90,9 +90,9 @@ export function Campo({ etiqueta, ayuda, ...props }) {
       <span className="block text-xs font-semibold text-white/60 mb-1.5">{etiqueta}</span>
       <input
         {...props}
-        className="w-full h-12 rounded-2xl bg-white/[.06] ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70 outline-none px-4 text-base placeholder:text-white/25"
+        className="w-full h-12 rounded-2xl bg-white/[.06] ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70 outline-none px-4 text-base placeholder:text-white/50"
       />
-      {ayuda && <span className="block text-[11px] text-white/40 mt-1.5">{ayuda}</span>}
+      {ayuda && <span className="block text-[11px] text-white/60 mt-1.5">{ayuda}</span>}
     </label>
   );
 }
@@ -137,8 +137,8 @@ export const saldoVisible = (valor, oculto) => (oculto ? "$ •••••" : p
 /** Botón del ojito. */
 export function BotonOjo({ oculto, onClick, className = "" }) {
   return (
-    <button type="button" onClick={onClick} aria-label={oculto ? "Mostrar saldo" : "Ocultar saldo"} className={`grid place-items-center text-white/50 hover:text-white/90 transition ${className}`}>
-      <svg viewBox="0 0 24 24" className="w-full h-full" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <button type="button" onClick={onClick} aria-label={oculto ? "Mostrar saldo" : "Ocultar saldo"} className={`w-11 h-11 grid place-items-center text-white/60 hover:text-white/90 transition ${className}`}>
+      <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
         <circle cx="12" cy="12" r="2.8" />
         {oculto && <path d="M4 4l16 16" />}
@@ -201,7 +201,7 @@ export function CampoNacimiento({ onChange }) {
           {Array.from({ length: 100 }, (_, i) => anioActual - 18 - i).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </div>
-      <span className="block text-[11px] text-white/40 mt-1.5">Tenés que ser mayor de 18 años.</span>
+      <span className="block text-[11px] text-white/60 mt-1.5">Tenés que ser mayor de 18 años.</span>
     </div>
   );
 }
@@ -221,7 +221,7 @@ export function Copiable({ etiqueta, valor }) {
   return (
     <div className="flex items-center justify-between gap-3 py-2.5">
       <div className="min-w-0">
-        <p className="text-[11px] text-white/45">{etiqueta}</p>
+        <p className="text-[11px] text-white/60">{etiqueta}</p>
         <p className="font-semibold break-all select-all">{valor}</p>
       </div>
       <button onClick={copiar} className="shrink-0 h-8 px-3 rounded-full text-xs font-semibold bg-white/10 hover:bg-white/15 active:scale-95 transition">

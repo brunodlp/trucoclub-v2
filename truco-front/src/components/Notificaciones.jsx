@@ -67,7 +67,7 @@ export default function Campana() {
     <>
       <button
         onClick={abrir}
-        className="relative w-9 h-9 -mr-1 rounded-full grid place-items-center text-white/70 hover:text-white hover:bg-white/10 transition"
+        className="relative w-11 h-11 -mr-2 rounded-full grid place-items-center text-white/70 hover:text-white hover:bg-white/10 transition"
         aria-label={sinLeer ? `Notificaciones (${sinLeer} sin leer)` : "Notificaciones"}
       >
         <svg viewBox="0 0 24 24" className="w-[22px] h-[22px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
@@ -75,7 +75,7 @@ export default function Campana() {
           <path d="M10 19a2.2 2.2 0 0 0 4 0" />
         </svg>
         {sinLeer > 0 && (
-          <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold grid place-items-center ring-2 ring-neutral-950 tabular-nums">
+          <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold grid place-items-center ring-2 ring-neutral-950 tabular-nums">
             {sinLeer > 9 ? "9+" : sinLeer}
           </span>
         )}
@@ -98,7 +98,7 @@ export default function Campana() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className={`text-sm leading-snug ${n.leida ? "text-white/70" : "text-white font-semibold"}`}>{n.texto}</p>
-                      <p className="text-[11px] text-white/40 mt-0.5">{haceCuanto(n.creada)}</p>
+                      <p className="text-[11px] text-white/60 mt-0.5">{haceCuanto(n.creada)}</p>
                     </div>
                     {!n.leida && <span className="shrink-0 mt-1.5 w-2 h-2 rounded-full bg-rose-500" aria-label="Sin leer" />}
                   </li>

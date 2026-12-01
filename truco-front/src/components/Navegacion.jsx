@@ -133,11 +133,11 @@ export function Encabezado() {
   return (
     <header className="flex items-center justify-between px-4 sm:px-6 pt-[max(env(safe-area-inset-top),16px)] pb-3">
       <LogoConNombre />
-      <div className="flex items-center gap-3 text-sm">
+      <div className="flex items-center gap-1 text-sm">
         <span className="text-white/60 hidden min-[440px]:inline">
           Hola, <b className="text-white">{usuario}</b>
         </span>
-        <button onClick={cerrarSesion} className="text-white/50 hover:text-white">
+        <button onClick={cerrarSesion} className="h-11 px-2 text-white/60 hover:text-white">
           Cerrar sesión
         </button>
         <Campana />

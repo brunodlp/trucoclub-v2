@@ -25,7 +25,7 @@ function Pendiente({ m, onAprobar, onRechazar }) {
           <p className="font-semibold leading-tight truncate">
             {NOMBRE[m.tipo]} · <span className="text-amber-200">{m.usuario}</span>
           </p>
-          <p className="text-xs text-white/45 mt-0.5">{formatearFecha(m.creado)}</p>
+          <p className="text-xs text-white/60 mt-0.5">{formatearFecha(m.creado)}</p>
           <p className="text-xs mt-0.5 whitespace-nowrap">
             {m.dni ? <span className="text-white/75 font-semibold">DNI {formatoDni(m.dni)}</span> : <span className="text-rose-300">Sin DNI</span>}
           </p>
@@ -68,7 +68,7 @@ function Resuelto({ m }) {
         </div>
         <div className="flex items-center gap-2 mt-1">
           <EstadoChip estado={m.estado} />
-          <span className="text-[11px] text-white/40 truncate">
+          <span className="text-[11px] text-white/60 truncate">
             {formatearFecha(m.resuelto)}
             {m.resueltoPor ? ` · por ${m.resueltoPor}` : ""}
           </span>
@@ -243,7 +243,7 @@ export default function Admin() {
                 maxLength={200}
                 onChange={(e) => setMotivo(e.target.value)}
                 placeholder="Ej: no encontramos la transferencia"
-                className="w-full h-12 rounded-2xl bg-white/[.06] ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70 outline-none px-4 placeholder:text-white/25"
+                className="w-full h-12 rounded-2xl bg-white/[.06] ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70 outline-none px-4 placeholder:text-white/50"
               />
             </label>
           )}

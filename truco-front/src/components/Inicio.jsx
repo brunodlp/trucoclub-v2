@@ -6,6 +6,7 @@ import Navegacion, { Encabezado } from "./Navegacion";
 import { pesos, Aviso } from "./plata";
 import { HojaDeposito, HojaRetiro, HojaNombre, HojaDni } from "./HojasPlata";
 import Soporte from "./Soporte";
+import PreferenciaMovimiento from "./PreferenciaMovimiento";
 import { useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
 
 /** Foto de perfil circular. Si no tiene foto, muestra la inicial. */
@@ -112,6 +113,13 @@ export default function Inicio() {
           <span className="bg-gradient-to-b from-amber-200 via-amber-300 to-amber-500 bg-clip-text text-transparent">Club</span>
         </h1>
 
+        <button
+          onClick={() => navigate("/juego")}
+          className="mb-5 w-full h-14 rounded-full bg-amber-300 text-neutral-900 active:bg-amber-400 sm:hover:bg-amber-200 text-lg font-extrabold transition active:scale-95"
+        >
+          Jugar
+        </button>
+
         {/* Perfil y saldo */}
         <section className="rounded-3xl bg-gradient-to-br from-white/[.09] to-white/[.03] ring-1 ring-white/10 p-5 shadow-2xl shadow-black/40">
           <div className="flex items-center gap-3.5">
@@ -119,7 +127,7 @@ export default function Inicio() {
             <div className="min-w-0">
               <button
                 onClick={() => setHoja("nombre")}
-                className="group flex items-center gap-1.5 max-w-full text-left"
+                className="group flex items-center gap-1.5 max-w-full min-w-11 h-11 -my-2 text-left"
                 aria-label="Cambiar nombre de usuario"
               >
                 <span className="text-lg font-bold truncate">{usuario}</span>
@@ -130,7 +138,7 @@ export default function Inicio() {
               </button>
               <p className="text-xs text-white/50 flex items-center gap-1.5">
                 Saldo disponible
-                <BotonOjo oculto={oculto} onClick={alternarOculto} className="w-5 h-5 -my-1" />
+                <BotonOjo oculto={oculto} onClick={alternarOculto} className="-my-3.5 -ml-3" />
               </p>
             </div>
           </div>
@@ -179,6 +187,8 @@ export default function Inicio() {
         </section>
 
         <Soporte />
+
+        <PreferenciaMovimiento />
       </main>
 
       {hoja === "deposito" && <HojaDeposito datos={datosPagos} dni={perfil?.dni} onCerrar={() => setHoja(null)} onSaldo={cargarPerfil} />}

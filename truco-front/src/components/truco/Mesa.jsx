@@ -168,25 +168,26 @@ function Nube({ texto, lado = "arriba" }) {
 }
 
 /**
- * Una baza: la primera carta tirada va arriba y la segunda abajo, encimadas.
- * La carta que MATA queda por encima de la que pierde (en parda, la segunda queda encima),
- * así de un vistazo se ve quién ganó cada baza. Los dos jugadores ven la pila igual.
+ * Una baza: la carta del rival va arriba (de su lado) y la mía abajo (del mío), encimadas,
+ * así se ve quién tiró cada una. La carta que MATA queda por encima de la que pierde
+ * (en parda, queda encima la que se tiró segunda).
  */
 function Baza({ suya, mia, abrioYo }) {
-  const primera = abrioYo ? mia : suya;
-  const segunda = abrioYo ? suya : mia;
-  const mataLaSegunda = !primera || !segunda || segunda.jerarquiaTruco >= primera.jerarquiaTruco;
-  const animacion = (c) => (c === mia ? "anim-tirar-abajo" : "anim-tirar-arriba");
+  let mataLaMia = true;
+  if (suya && mia) {
+    const empate = mia.jerarquiaTruco === suya.jerarquiaTruco;
+    mataLaMia = empate ? !abrioYo : mia.jerarquiaTruco > suya.jerarquiaTruco;
+  }
   return (
     <div className="relative w-[var(--carta-mesa)] h-[calc(var(--carta-mesa)*2.62)]">
-      {primera && (
-        <div className={`absolute left-0 top-0 ${mataLaSegunda ? "z-0" : "z-20"}`}>
-          <Carta key={primera.id} carta={primera} tam="mesa" className={animacion(primera)} />
+      {suya && (
+        <div className={`absolute left-0 top-0 ${mataLaMia ? "z-0" : "z-20"}`}>
+          <Carta key={suya.id} carta={suya} tam="mesa" className="anim-tirar-arriba" />
         </div>
       )}
-      {segunda && (
-        <div className={`absolute left-0 top-[calc(var(--carta-mesa)*1.07)] ${mataLaSegunda ? "z-20" : "z-0"}`}>
-          <Carta key={segunda.id} carta={segunda} tam="mesa" className={animacion(segunda)} />
+      {mia && (
+        <div className={`absolute left-0 top-[calc(var(--carta-mesa)*1.07)] ${mataLaMia ? "z-20" : "z-0"}`}>
+          <Carta key={mia.id} carta={mia} tam="mesa" className="anim-tirar-abajo" />
         </div>
       )}
     </div>
@@ -356,11 +357,22 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
     botones.push(<Boton key="m" disabled={bloqueado} onClick={() => acciones.cantar("irse_al_mazo")}>Al mazo</Boton>);
   }
 
+  // Para lectores de pantalla: el último tanto que se cantó o, si no, el último canto
+  const ultimaNube = nubes[nubes.length - 1];
+  const anuncio = ultimaNube
+    ? `${ultimaNube.jugador}: ${ultimaNube.texto}`
+    : globo
+      ? `${globo.de}: ${globo.texto}`
+      : cantoPendiente
+        ? `${cantoPendiente.de}: ${cantoPendiente.texto}`
+        : "";
+
   const yoVisible = puntosCongelados ? { ...yo, puntos: puntosCongelados.yo } : yo;
   const rivalVisible = puntosCongelados ? { ...rival, puntos: puntosCongelados.rival } : rival;
 
   return (
     <div className="h-[100dvh] w-full bg-app text-white flex flex-col overflow-hidden select-none">
+      <p role="status" aria-live="assertive" className="sr-only">{anuncio}</p>
       {/* En el celular el paño ocupa toda la pantalla; en la compu queda como una mesa centrada */}
       <main className="flex-1 min-h-0 flex justify-center sm:p-3">
         <section className="relative w-full max-w-4xl h-full pano sm:rounded-[1.75rem] flex flex-col items-center pt-[max(env(safe-area-inset-top),8px)] pb-[max(env(safe-area-inset-bottom),8px)] px-2">

@@ -40,7 +40,7 @@ function Tile({ titulo, periodo }) {
     <div className="rounded-2xl bg-white/[.05] ring-1 ring-white/10 p-3.5">
       <p className="text-[11px] font-semibold text-white/50">{titulo}</p>
       <p className="text-xl font-black tracking-tight tabular-nums mt-1">{sinCentavos(periodo.comision)}</p>
-      <p className="text-[11px] text-white/40 mt-0.5">
+      <p className="text-[11px] text-white/60 mt-0.5">
         {periodo.partidos} {periodo.partidos === 1 ? "partido" : "partidos"}
       </p>
     </div>
@@ -63,11 +63,11 @@ function GraficoDias({ dias }) {
             <span className="text-white/60 capitalize">{diaLargo.format(deISO(sel.fecha))}</span>
             <span className="tabular-nums">
               <b className="text-white">{pesos.format(sel.comision)}</b>
-              <span className="text-white/45"> · {sel.partidos} {sel.partidos === 1 ? "partido" : "partidos"}</span>
+              <span className="text-white/60"> · {sel.partidos} {sel.partidos === 1 ? "partido" : "partidos"}</span>
             </span>
           </>
         ) : (
-          <span className="text-white/35">Tocá una barra para ver el día</span>
+          <span className="text-white/60">Tocá una barra para ver el día</span>
         )}
       </div>
 
@@ -75,7 +75,7 @@ function GraficoDias({ dias }) {
         {/* línea del máximo y base, bien suaves */}
         {max > 0 && (
           <div className="absolute inset-x-0 top-0 border-t border-dashed border-white/10">
-            <span className="absolute right-0 -top-4 text-[10px] text-white/35 tabular-nums">{sinCentavos(max)}</span>
+            <span className="absolute right-0 -top-4 text-[10px] text-white/60 tabular-nums">{sinCentavos(max)}</span>
           </div>
         )}
         <div className="absolute inset-x-0 bottom-0 border-t border-white/15" />
@@ -106,7 +106,7 @@ function GraficoDias({ dias }) {
         </div>
       </div>
 
-      <div className="flex justify-between text-[10px] text-white/40 mt-1.5 tabular-nums">
+      <div className="flex justify-between text-[10px] text-white/60 mt-1.5 tabular-nums">
         <span>{diaCorto.format(deISO(dias[0].fecha))}</span>
         {dias.length > 2 && <span>{diaCorto.format(deISO(dias[Math.floor(dias.length / 2)].fecha))}</span>}
         <span>{diaCorto.format(deISO(dias[dias.length - 1].fecha))}</span>
@@ -118,7 +118,7 @@ function GraficoDias({ dias }) {
 function Fila({ texto, valor, signo = "", fuerte = false, tenue = false }) {
   return (
     <div className={`flex justify-between py-2 text-sm ${fuerte ? "font-bold" : ""}`}>
-      <span className={tenue ? "text-white/45" : "text-white/70"}>{texto}</span>
+      <span className={tenue ? "text-white/60" : "text-white/70"}>{texto}</span>
       <span className="tabular-nums">
         {signo}
         {pesos.format(valor)}
@@ -133,7 +133,7 @@ function Caja({ c }) {
   return (
     <section className="rounded-3xl bg-white/[.04] ring-1 ring-white/10 p-4">
       <h3 className="font-bold">Caja</h3>
-      <p className="text-[11px] text-white/45 mt-0.5 mb-2">Para saber qué parte de la plata de tu cuenta es tuya.</p>
+      <p className="text-[11px] text-white/60 mt-0.5 mb-2">Para saber qué parte de la plata de tu cuenta es tuya.</p>
 
       <div className="divide-y divide-white/10">
         <div>
@@ -271,7 +271,7 @@ export default function AdminGanancias() {
         <div className={`mt-4 transition-opacity ${cargando ? "opacity-50" : ""}`}>
           <p className="text-[11px] font-semibold text-white/50">Comisión en el rango</p>
           <p className="text-3xl font-black tracking-tight tabular-nums">{pesos.format(r.comision)}</p>
-          <p className="text-xs text-white/45 mt-0.5 tabular-nums">
+          <p className="text-xs text-white/60 mt-0.5 tabular-nums">
             {r.partidos} {r.partidos === 1 ? "partido" : "partidos"} · {sinCentavos(r.volumen)} apostados
           </p>
           {/* con 1 o 2 días el gráfico no aporta: alcanza con el total */}
@@ -286,10 +286,10 @@ export default function AdminGanancias() {
       {/* Partidos del rango (la tabla del gráfico) */}
       <section className="rounded-3xl bg-white/[.04] ring-1 ring-white/10 px-4 pt-4 pb-1">
         <h3 className="font-bold">
-          Partidos <span className="text-white/40 font-semibold">({r.partidos})</span>
+          Partidos <span className="text-white/60 font-semibold">({r.partidos})</span>
         </h3>
         {r.partidosLista.length === 0 ? (
-          <p className="text-sm text-white/45 py-6 text-center">No hubo partidos en estas fechas.</p>
+          <p className="text-sm text-white/60 py-6 text-center">No hubo partidos en estas fechas.</p>
         ) : (
           <ul className="divide-y divide-white/10 mt-1">
             {r.partidosLista.map((p) => (
@@ -297,10 +297,10 @@ export default function AdminGanancias() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold truncate">
                     {p.ganador === p.creador ? <b className="text-amber-200">{p.creador}</b> : p.creador}
-                    <span className="text-white/40 font-normal"> vs </span>
+                    <span className="text-white/60 font-normal"> vs </span>
                     {p.ganador === p.rival ? <b className="text-amber-200">{p.rival}</b> : p.rival}
                   </p>
-                  <p className="text-[11px] text-white/40 tabular-nums">
+                  <p className="text-[11px] text-white/60 tabular-nums">
                     {formatearFecha(p.fecha)} · mesa de {sinCentavos(p.monto)}
                   </p>
                 </div>
@@ -310,7 +310,7 @@ export default function AdminGanancias() {
           </ul>
         )}
         {r.partidos > r.partidosLista.length && (
-          <p className="text-[11px] text-white/40 text-center pb-3">Se muestran los últimos {r.partidosLista.length}.</p>
+          <p className="text-[11px] text-white/60 text-center pb-3">Se muestran los últimos {r.partidosLista.length}.</p>
         )}
       </section>
 

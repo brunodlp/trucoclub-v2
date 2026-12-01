@@ -33,7 +33,7 @@ export default function Soporte() {
         href={linkSoporte(mensajeSoporte())}
         target="_blank"
         rel="noopener noreferrer"
-        className="shrink-0 h-10 px-4 rounded-full bg-emerald-500 active:bg-emerald-600 sm:hover:bg-emerald-400 text-sm font-semibold flex items-center gap-1.5 transition active:scale-95"
+        className="shrink-0 h-11 px-4 rounded-full bg-emerald-500 active:bg-emerald-600 sm:hover:bg-emerald-400 text-sm font-semibold flex items-center gap-1.5 transition active:scale-95"
       >
         WhatsApp
         <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

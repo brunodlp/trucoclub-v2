@@ -34,7 +34,7 @@ function SinIdentificar({ t, onAsignar, onDevolver }) {
         <div className="min-w-0 flex-1">
           <p className="font-semibold leading-tight truncate">{t.nombreOriginante || "Sin nombre"}</p>
           <p className="text-xs text-white/55 mt-0.5 tabular-nums">CUIT {formatoCuit(t.cuitOriginante)}</p>
-          <p className="text-[11px] text-white/40 mt-0.5">{formatearFecha(t.recibida)} · {t.proveedor}</p>
+          <p className="text-[11px] text-white/60 mt-0.5">{formatearFecha(t.recibida)} · {t.proveedor}</p>
         </div>
         <p className="text-xl font-black tabular-nums">{pesos.format(t.monto)}</p>
       </div>
@@ -59,7 +59,7 @@ function Fila({ t }) {
           <p className="font-semibold leading-tight truncate">
             {t.usuario ? <span className="text-amber-200">{t.usuario}</span> : t.nombreOriginante || formatoCuit(t.cuitOriginante)}
           </p>
-          <p className="text-[11px] text-white/40 mt-0.5 truncate">
+          <p className="text-[11px] text-white/60 mt-0.5 truncate">
             {formatearFecha(t.recibida)}
             {t.usuario && t.nombreOriginante ? ` · de ${t.nombreOriginante}` : ""}
             {t.resueltoPor && t.resueltoPor !== "automático" ? ` · por ${t.resueltoPor}` : ""}
@@ -116,7 +116,7 @@ function HojaAsignar({ t, onCerrar, onListo }) {
             {jugadores === null ? (
               <li className="h-24 animate-pulse" />
             ) : jugadores.length === 0 ? (
-              <li className="px-4 py-6 text-center text-sm text-white/45">No hay jugadores con ese nombre.</li>
+              <li className="px-4 py-6 text-center text-sm text-white/60">No hay jugadores con ese nombre.</li>
             ) : (
               jugadores.map((j) => (
                 <li key={j.id}>

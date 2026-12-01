@@ -148,7 +148,7 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
       >
         Crear mesa
       </BotonPrincipal>
-      <p className="text-[11px] text-center text-white/40 mt-2">
+      <p className="text-[11px] text-center text-white/60 mt-2">
         {gratis
           ? "Para practicar: no suma ni descuenta saldo."
           : "Se descuenta de tu saldo ahora. Si cancelás antes de que entre alguien, te lo devolvemos."}
@@ -180,7 +180,7 @@ function TarjetaMesa({ m, onJugar }) {
   );
 }
 
-/** Botón "Filtrar" que despliega las opciones de orden. */
+/** Botón "Ordenar" que despliega las opciones de orden. */
 const ORDENES = [
   ["desc", "Mayor a menor monto"],
   ["asc", "Menor a mayor monto"],
@@ -192,7 +192,7 @@ function MenuFiltro({ orden, onCambiar }) {
     <div className="relative">
       <button
         onClick={() => setAbierto((a) => !a)}
-        className={`h-9 px-3.5 rounded-full text-xs font-semibold flex items-center gap-1.5 ring-1 transition ${
+        className={`h-11 px-4 rounded-full text-xs font-semibold flex items-center gap-1.5 ring-1 transition ${
           abierto ? "bg-white text-neutral-900 ring-white" : "bg-white/[.06] text-white/80 ring-white/10 hover:bg-white/10"
         }`}
         aria-expanded={abierto}
@@ -200,13 +200,13 @@ function MenuFiltro({ orden, onCambiar }) {
         <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
           <path d="M4 7h16M7 12h10M10 17h4" />
         </svg>
-        Filtrar
+        Ordenar
       </button>
       {abierto && (
         <>
           {/* tocar afuera cierra el menú */}
           <div className="fixed inset-0 z-30" onClick={() => setAbierto(false)} />
-          <ul className="absolute right-0 top-11 z-40 w-56 rounded-2xl bg-neutral-900 ring-1 ring-white/15 shadow-2xl shadow-black/60 p-1.5">
+          <ul className="absolute right-0 top-[52px] z-40 w-56 rounded-2xl bg-neutral-900 ring-1 ring-white/15 shadow-2xl shadow-black/60 p-1.5">
             {ORDENES.map(([clave, texto]) => (
               <li key={clave}>
                 <button
@@ -253,7 +253,7 @@ function MiMesa({ m, onCancelar, cancelando }) {
           {cancelando ? "…" : "Cancelar"}
         </button>
       </div>
-      <p className="text-[11px] text-white/45 mt-3">
+      <p className="text-[11px] text-white/60 mt-3">
         Cuando alguien entre, arranca la partida. Si te gusta otra mesa, podés entrar: la tuya se cancela sola.
       </p>
     </div>
@@ -501,7 +501,7 @@ export default function Juego() {
             <h1 className="text-3xl font-extrabold tracking-tight">Mesas</h1>
             <p className="text-xs text-white/50 mt-0.5 tabular-nums flex items-center gap-1.5">
               Saldo {sala ? saldoVisible(saldo, oculto) : "…"}
-              <BotonOjo oculto={oculto} onClick={alternarOculto} className="w-5 h-5 -my-1" />
+              <BotonOjo oculto={oculto} onClick={alternarOculto} className="-my-3.5 -ml-3" />
             </p>
           </div>
           <button

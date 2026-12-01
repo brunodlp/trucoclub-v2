@@ -15,16 +15,16 @@ function Fila({ m, onCancelar }) {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-semibold leading-tight">{NOMBRE_TIPO[m.tipo] ?? m.tipo}</p>
-            <p className="text-xs text-white/45 mt-0.5">{formatearFecha(m.creado)}</p>
+            <p className="text-xs text-white/60 mt-0.5">{formatearFecha(m.creado)}</p>
           </div>
-          <p className={`shrink-0 font-bold tabular-nums ${tachado ? "line-through text-white/35" : entra ? "text-emerald-300" : ""}`}>
+          <p className={`shrink-0 font-bold tabular-nums ${tachado ? "line-through text-white/60" : entra ? "text-emerald-300" : ""}`}>
             {entra ? "+" : "−"}
             {pesos.format(m.monto)}
           </p>
         </div>
         <div className="flex items-center gap-2 mt-1.5">
           {!deMesa && <EstadoChip estado={m.estado} />}
-          <span className="min-w-0 flex-1 truncate text-[11px] text-white/40">
+          <span className="min-w-0 flex-1 truncate text-[11px] text-white/60">
             {deMesa ? m.detalle : m.tipo === "RETIRO" ? `a ${m.detalle}` : /^\w+$/.test(m.detalle ?? "") && /\d/.test(m.detalle) ? `op. ${m.detalle}` : m.detalle}
           </span>
           {m.estado === "PENDIENTE" && (
