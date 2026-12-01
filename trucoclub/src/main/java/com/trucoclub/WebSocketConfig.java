@@ -39,7 +39,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws-truco")
-                .setAllowedOriginPatterns("https://trucoclub-rose.vercel.app", "http://localhost:5173")
+                .setAllowedOriginPatterns("https://trucoclub-rose.vercel.app", "https://trucoclub-v2-1.onrender.com", "http://localhost:5173")
                 .withSockJS();
     }
 
