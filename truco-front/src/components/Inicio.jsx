@@ -6,7 +6,6 @@ import Navegacion, { Encabezado } from "./Navegacion";
 import { pesos, Aviso } from "./plata";
 import { HojaDeposito, HojaRetiro, HojaNombre, HojaDni } from "./HojasPlata";
 import Soporte from "./Soporte";
-import PreferenciaMovimiento from "./PreferenciaMovimiento";
 import { useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
 
 /** Foto de perfil circular. Si no tiene foto, muestra la inicial. */
@@ -24,6 +23,34 @@ function FotoPerfil({ nombre, url, size = 56 }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Botón grande para ir a las mesas. */
+function BotonJugar({ onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className="group relative mt-4 w-full overflow-hidden rounded-3xl bg-gradient-to-br from-amber-200 via-amber-300 to-amber-500 text-neutral-900 px-5 py-4 flex items-center gap-4 text-left shadow-xl shadow-amber-500/20 active:scale-[.98] transition"
+    >
+      {/* brillo suave */}
+      <span className="pointer-events-none absolute -top-10 -right-6 w-40 h-40 rounded-full bg-white/30 blur-2xl" />
+      <span className="relative w-12 h-12 shrink-0 rounded-2xl bg-neutral-900/90 text-amber-300 grid place-items-center">
+        <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+          <rect x="3.5" y="5" width="9" height="13.5" rx="1.8" transform="rotate(-10 8 11.75)" />
+          <rect x="10.5" y="4.5" width="9" height="13.5" rx="1.8" transform="rotate(10 15 11.25)" fill="currentColor" fillOpacity=".18" />
+        </svg>
+      </span>
+      <span className="relative flex-1 min-w-0">
+        <span className="block text-2xl font-black tracking-tight leading-none">Jugar</span>
+        <span className="block mt-1 text-xs font-semibold text-neutral-900/65">Gratis o por plata · a 15 o 30</span>
+      </span>
+      <span className="relative w-10 h-10 shrink-0 rounded-full bg-neutral-900/10 grid place-items-center transition group-hover:translate-x-0.5">
+        <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+      </span>
+    </button>
   );
 }
 
@@ -95,6 +122,12 @@ export default function Inicio() {
     setTimeout(() => setAviso(""), 2600);
   };
 
+  // En el inicio no se muestra la barra de scroll (se puede seguir scrolleando igual)
+  useEffect(() => {
+    document.documentElement.classList.add("sin-barra-scroll");
+    return () => document.documentElement.classList.remove("sin-barra-scroll");
+  }, []);
+
   if (!usuario) return null;
 
   return (
@@ -112,13 +145,6 @@ export default function Inicio() {
           Truco
           <span className="bg-gradient-to-b from-amber-200 via-amber-300 to-amber-500 bg-clip-text text-transparent">Club</span>
         </h1>
-
-        <button
-          onClick={() => navigate("/juego")}
-          className="mb-5 w-full h-14 rounded-full bg-amber-300 text-neutral-900 active:bg-amber-400 sm:hover:bg-amber-200 text-lg font-extrabold transition active:scale-95"
-        >
-          Jugar
-        </button>
 
         {/* Perfil y saldo */}
         <section className="rounded-3xl bg-gradient-to-br from-white/[.09] to-white/[.03] ring-1 ring-white/10 p-5 shadow-2xl shadow-black/40">
@@ -186,9 +212,9 @@ export default function Inicio() {
           </div>
         </section>
 
-        <Soporte />
+        <BotonJugar onClick={() => navigate("/juego")} />
 
-        <PreferenciaMovimiento />
+        <Soporte />
       </main>
 
       {hoja === "deposito" && <HojaDeposito datos={datosPagos} dni={perfil?.dni} onCerrar={() => setHoja(null)} onSaldo={cargarPerfil} />}

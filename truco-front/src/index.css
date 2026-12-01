@@ -85,3 +85,11 @@ body {
   *:not(.animate-spin), *::before, *::after { animation: none !important; transition: none !important; }
 }
 .sin-movimiento *:not(.animate-spin), .sin-movimiento *::before, .sin-movimiento *::after { animation: none !important; transition: none !important; }
+
+/* Sin barra de scroll a la vista (la pantalla se sigue pudiendo scrollear) */
+html.sin-barra-scroll {
+  scrollbar-width: none;
+}
+html.sin-barra-scroll::-webkit-scrollbar {
+  display: none;
+}

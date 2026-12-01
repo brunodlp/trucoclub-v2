@@ -5,6 +5,7 @@ import { Client } from "@stomp/stompjs";
 import { API_URL, WS_URL, obtenerUsuario, obtenerToken, pedirConSesion, cerrarSesion, leerError } from "../config";
 import Mesa from "./truco/Mesa";
 import Navegacion, { Encabezado } from "./Navegacion";
+import PreferenciaMovimiento from "./PreferenciaMovimiento";
 import { pesos, Hoja, BotonPrincipal, Aviso, useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
 
 const RAPIDOS = [1000, 5000, 10000, 50000, 100000];
@@ -36,6 +37,8 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
   const gratis = monto === 0;
   const premio = monto * 2 * (1 - comision / 100);
   const alcanza = saldo >= monto;
+  // "Todo": el monto más alto de la lista que entra en el saldo (los montos van por escalones)
+  const indiceTodo = montos.reduce((mejor, v, i) => (v > 0 && v <= saldo ? i : mejor), 0);
 
   const crear = async () => {
     setCargando(true);
@@ -89,6 +92,16 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
         aria-label="Monto"
       />
       <div className="flex gap-2 mt-2 overflow-x-auto -mx-1 px-1 pb-1">
+        {indiceTodo > 0 && (
+          <button
+            onClick={() => setIndice(indiceTodo)}
+            className={`shrink-0 h-8 px-3 rounded-full text-xs font-semibold transition ${
+              indice === indiceTodo ? "bg-amber-300 text-neutral-900" : "bg-white/10 hover:bg-white/15"
+            }`}
+          >
+            Todo
+          </button>
+        )}
         {[0, ...RAPIDOS].filter((v) => montos.includes(v)).map((v) => (
           <button
             key={v}
@@ -281,6 +294,7 @@ export default function Juego() {
   const [errorEntrar, setErrorEntrar] = useState("");
   const [cancelando, setCancelando] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [configurando, setConfigurando] = useState(false);
   const [oculto, alternarOculto] = useSaldoOculto();
 
   const [mesa, setMesa] = useState(null); // { mesaId }
@@ -504,6 +518,18 @@ export default function Juego() {
               <BotonOjo oculto={oculto} onClick={alternarOculto} className="-my-3.5 -ml-3" />
             </p>
           </div>
+          <div className="flex items-center gap-2">
+          <button
+            onClick={() => setConfigurando(true)}
+            aria-label="Configuración de mesa"
+            className="w-11 h-11 rounded-full bg-white/[.06] ring-1 ring-white/10 hover:bg-white/10 text-white/70 grid place-items-center active:scale-95 transition"
+          >
+            <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+              <circle cx="16" cy="7" r="2" />
+              <circle cx="8" cy="17" r="2" />
+            </svg>
+          </button>
           <button
             onClick={() => setCreando(true)}
             disabled={!opciones || !!miMesa}
@@ -514,6 +540,7 @@ export default function Juego() {
             </svg>
             Crear mesa
           </button>
+          </div>
         </div>
 
         {miMesa && <MiMesa m={miMesa} onCancelar={cancelarMiMesa} cancelando={cancelando} />}
@@ -557,6 +584,14 @@ export default function Juego() {
           </ul>
         )}
       </main>
+
+      {configurando && (
+        <Hoja titulo="Configuración de mesa" onCerrar={() => setConfigurando(false)}>
+          <div className="-mt-4 pb-2">
+            <PreferenciaMovimiento />
+          </div>
+        </Hoja>
+      )}
 
       {creando && opciones && (
         <HojaCrear

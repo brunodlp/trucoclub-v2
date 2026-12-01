@@ -67,12 +67,12 @@ public class Partida {
     private long venceTurnoEn = 0;   // momento (System.currentTimeMillis) en que se acaba el tiempo; 0 = sin reloj
     @JsonIgnore
     private long tiempoExtraMs = 0;  // tiempo de más para la próxima jugada (mientras se muestran los tantos)
-    private static final long TIEMPO_NUBES_ENVIDO_MS = 5000;
+    private static final long TIEMPO_NUBES_ENVIDO_MS = 4800;
 
     // --- BLOQUEO: mientras se canta algo nadie puede tirar, cantar ni responder ---
     // Tienen que coincidir con los tiempos de Mesa.jsx (DURACION_GLOBO_MS y la secuencia de los tantos).
-    public static final long BLOQUEO_CANTO_MS = 1400;  // lo que dura el globo de un canto
-    public static final long BLOQUEO_ENVIDO_MS = 4000; // 900 + 2 tantos x 1400 + 300 hasta sumar los puntos
+    public static final long BLOQUEO_CANTO_MS = 1100;  // lo que dura el globo de un canto
+    public static final long BLOQUEO_ENVIDO_MS = 3800; // 700 + 2 tantos x 1400 + 300 hasta sumar los puntos
     @JsonIgnore
     private long bloqueadoHasta = 0;
 

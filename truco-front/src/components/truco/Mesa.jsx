@@ -6,8 +6,8 @@ import Marcador from "./Marcador";
 const SEGUNDOS_TURNO = 15;
 
 // Tiempos de los cantos. Si los cambiás, actualizá también BLOQUEO_CANTO_MS y BLOQUEO_ENVIDO_MS en Partida.java.
-const DURACION_GLOBO_MS = 1400; // cuánto se ve un canto o una respuesta
-const INICIO_TANTOS_MS = 900; // del "quiero" al primer tanto
+const DURACION_GLOBO_MS = 1100; // cuánto se ve un canto o una respuesta (igual a BLOQUEO_CANTO_MS en Partida.java)
+const INICIO_TANTOS_MS = 700; // del "quiero" al primer tanto (BLOQUEO_ENVIDO_MS en Partida.java = 700 + 2 x 1400 + 300)
 const ENTRE_TANTOS_MS = 1400; // entre un tanto y el otro
 const SUMAR_PUNTOS_MS = 300; // después del último tanto se suman los puntos
 const OCULTAR_TANTOS_MS = 1500; // después del último tanto desaparecen las nubes
