@@ -1,9 +1,18 @@
 import { pesos } from "../plata";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Carta, Dorso } from "./Carta";
 import Marcador from "./Marcador";
 
 const SEGUNDOS_TURNO = 15;
+
+// Tiempos de los cantos. Si los cambiás, actualizá también BLOQUEO_CANTO_MS y BLOQUEO_ENVIDO_MS en Partida.java.
+const DURACION_GLOBO_MS = 1400; // cuánto se ve un canto o una respuesta
+const INICIO_TANTOS_MS = 900; // del "quiero" al primer tanto
+const ENTRE_TANTOS_MS = 1400; // entre un tanto y el otro
+const SUMAR_PUNTOS_MS = 300; // después del último tanto se suman los puntos
+const OCULTAR_TANTOS_MS = 1500; // después del último tanto desaparecen las nubes
+const MINIMO_ENTRE_ACCIONES_MS = 500; // un doble click no puede ser dos acciones
+const ESPERA_RESPUESTA_MS = 2500; // si el servidor no contesta una acción, se vuelve a habilitar
 
 const TONOS = {
   envido: "bg-sky-600 active:bg-sky-700 sm:hover:bg-sky-500",
@@ -13,13 +22,14 @@ const TONOS = {
   neutro: "bg-white/10 active:bg-white/20 sm:hover:bg-white/15 text-white/90 ring-1 ring-white/15",
 };
 
-function Boton({ children, onClick, tono = "neutro" }) {
+function Boton({ children, onClick, tono = "neutro", disabled = false }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       className={`${TONOS[tono]} grow basis-[22%] sm:basis-auto sm:grow-0 min-w-[70px] h-11 sm:h-10 [@media(max-height:700px)]:h-10 px-2 sm:px-4 rounded-full
-        text-white text-[13px] sm:text-sm font-semibold tracking-tight leading-tight shadow-lg shadow-black/30 transition active:scale-95`}
+        text-white text-[13px] sm:text-sm font-semibold tracking-tight leading-tight shadow-lg shadow-black/30 transition active:scale-95 disabled:opacity-40 disabled:pointer-events-none`}
     >
       {children}
     </button>
@@ -45,6 +55,41 @@ function useCuentaRegresiva(msRestantes, version) {
   if (fin === null) return null;
   // Si hay tiempo extra (ej. después del envido) se queda en 15 hasta que empieza a correr
   return Math.max(0, Math.min(SEGUNDOS_TURNO, Math.ceil((fin - ahora) / 1000)));
+}
+
+/**
+ * Frena las acciones mientras se canta algo (lo dice el servidor en msBloqueo) y desde que se manda una acción
+ * hasta que el servidor contesta. El permiso se mira en el momento del click, no en el último dibujo.
+ */
+function useBloqueo(msBloqueo, vista) {
+  const hasta = useRef(0);
+  const enviada = useRef({ version: null, hasta: 0, minimo: 0 });
+  const [bloqueado, setBloqueado] = useState(false);
+  const [envios, setEnvios] = useState(0);
+
+  // useLayoutEffect: se bloquea antes de que se dibujen los botones nuevos
+  useLayoutEffect(() => {
+    hasta.current = Date.now() + (msBloqueo ?? 0);
+    let t;
+    const revisar = () => {
+      const esperando = enviada.current.version === vista.versionAccion ? enviada.current.hasta : 0;
+      const falta = Math.max(hasta.current, enviada.current.minimo, esperando) - Date.now();
+      setBloqueado(falta > 0);
+      if (falta > 0) t = setTimeout(revisar, falta + 5);
+    };
+    revisar();
+    return () => clearTimeout(t);
+  }, [msBloqueo, vista, envios]);
+
+  const intentar = (accion) => {
+    const ahora = Date.now();
+    if (ahora < hasta.current || ahora < enviada.current.minimo) return;
+    if (enviada.current.version === vista.versionAccion && ahora < enviada.current.hasta) return;
+    if (!accion()) return; // no había conexión: no se mandó nada
+    enviada.current = { version: vista.versionAccion, hasta: ahora + ESPERA_RESPUESTA_MS, minimo: ahora + MINIMO_ENTRE_ACCIONES_MS };
+    setEnvios((n) => n + 1);
+  };
+  return [bloqueado, intentar];
 }
 
 /** Avatar con un anillo que se va vaciando mientras le corre el tiempo. */
@@ -148,8 +193,14 @@ function Baza({ suya, mia, abrioYo }) {
   );
 }
 
-export default function Mesa({ vista, conectado, acciones, onSalir, onAbandonar }) {
+export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAbandonar }) {
   const { yo, rival } = vista;
+  const [bloqueado, intentar] = useBloqueo(vista.msBloqueo, vista);
+  const acciones = {
+    jugar: (i) => intentar(() => enviar.jugar(i)),
+    cantar: (a) => intentar(() => enviar.cantar(a)),
+    responder: (a) => intentar(() => enviar.responder(a)),
+  };
   const [globo, setGlobo] = useState(null);
   const [nubes, setNubes] = useState([]); // tantos del envido que se están mostrando
   const [copiado, setCopiado] = useState(false);
@@ -170,7 +221,7 @@ export default function Mesa({ vista, conectado, acciones, onSalir, onAbandonar 
     seqVisto.current = vista.cantoSeq;
     if (!vista.cantoTexto) return;
     setGlobo({ texto: vista.cantoTexto, de: vista.cantoDe });
-    const t = setTimeout(() => setGlobo(null), 1400);
+    const t = setTimeout(() => setGlobo(null), DURACION_GLOBO_MS);
     return () => clearTimeout(t);
   }, [vista.cantoSeq, vista.cantoTexto, vista.cantoDe]);
 
@@ -179,12 +230,13 @@ export default function Mesa({ vista, conectado, acciones, onSalir, onAbandonar 
     if (vista.envidoSeq === envidoVisto.current) return;
     envidoVisto.current = vista.envidoSeq;
     const cantos = cantosRef.current ?? [];
-    const total = 1200 + cantos.length * 1400 + 1500;
+    const finCantos = INICIO_TANTOS_MS + cantos.length * ENTRE_TANTOS_MS;
+    const total = finCantos + OCULTAR_TANTOS_MS;
     nubesHasta.current = Date.now() + total;
     setPuntosCongelados(puntosAntes.current); // seguimos mostrando los puntos de antes del envido
-    const timers = cantos.map((c, i) => setTimeout(() => setNubes((prev) => [...prev, c]), 1200 + i * 1400));
+    const timers = cantos.map((c, i) => setTimeout(() => setNubes((prev) => [...prev, c]), INICIO_TANTOS_MS + i * ENTRE_TANTOS_MS));
     timers.push(setTimeout(() => setNubes([]), total));
-    timers.push(setTimeout(() => setPuntosCongelados(null), 1200 + cantos.length * 1400 + 300));
+    timers.push(setTimeout(() => setPuntosCongelados(null), finCantos + SUMAR_PUNTOS_MS));
     return () => timers.forEach(clearTimeout);
   }, [vista.envidoSeq]);
 
@@ -227,6 +279,7 @@ export default function Mesa({ vista, conectado, acciones, onSalir, onAbandonar 
       ? { texto: vista.ultimoGrito, de: vista.debeResponder === yo.nombre ? rival.nombre : yo.nombre }
       : null;
   const globoDe = (nombre) => {
+    if (nubeDe(nombre)) return null; // el tanto ocupa el mismo lugar que el globo
     if (globo && globo.de === nombre) return globo.texto;
     if (cantoPendiente && cantoPendiente.de === nombre) return cantoPendiente.texto;
     return null;
@@ -251,58 +304,58 @@ export default function Mesa({ vista, conectado, acciones, onSalir, onAbandonar 
   if (esMiTurno && !bloqueadoPorCuatro) {
     if (vista.manoActual === 1 && !vista.envidoCerrado && vista.puntosEnJuegoTruco === 1) {
       botones.push(
-        <Boton key="e" tono="envido" onClick={() => acciones.cantar("envido")}>Envido</Boton>,
-        <Boton key="re" tono="envido" onClick={() => acciones.cantar("real envido")}>Real envido</Boton>,
-        <Boton key="fe" tono="envido" onClick={() => acciones.cantar("falta envido")}>Falta envido</Boton>,
+        <Boton key="e" disabled={bloqueado} tono="envido" onClick={() => acciones.cantar("envido")}>Envido</Boton>,
+        <Boton key="re" disabled={bloqueado} tono="envido" onClick={() => acciones.cantar("real envido")}>Real envido</Boton>,
+        <Boton key="fe" disabled={bloqueado} tono="envido" onClick={() => acciones.cantar("falta envido")}>Falta envido</Boton>,
       );
     }
     const nivel = vista.puntosEnJuegoTruco;
     if (nivel === 1) {
-      botones.push(<Boton key="t" tono="truco" onClick={() => acciones.cantar("truco")}>Truco</Boton>);
+      botones.push(<Boton key="t" disabled={bloqueado} tono="truco" onClick={() => acciones.cantar("truco")}>Truco</Boton>);
     } else if (vista.quienTieneElQuieroTruco === yo.nombre && nivel < 4) {
       const siguiente = nivel === 2 ? "retruco" : "vale cuatro";
       botones.push(
-        <Boton key="t" tono="truco" onClick={() => acciones.cantar(siguiente)}>
+        <Boton key="t" disabled={bloqueado} tono="truco" onClick={() => acciones.cantar(siguiente)}>
           {nivel === 2 ? "Retruco" : "Vale cuatro"}
         </Boton>,
       );
     }
-    botones.push(<Boton key="m" onClick={() => acciones.cantar("irse_al_mazo")}>Al mazo</Boton>);
+    botones.push(<Boton key="m" disabled={bloqueado} onClick={() => acciones.cantar("irse_al_mazo")}>Al mazo</Boton>);
   }
 
   if (meTocaResponder && estado === "ESPERANDO_RESPUESTA_ENVIDO") {
     const g = vista.ultimoGrito;
     botones.push(
-      <Boton key="q" tono="quiero" onClick={() => acciones.responder("quiero")}>Quiero</Boton>,
-      <Boton key="nq" tono="noquiero" onClick={() => acciones.responder("no quiero")}>No quiero</Boton>,
+      <Boton key="q" disabled={bloqueado} tono="quiero" onClick={() => acciones.responder("quiero")}>Quiero</Boton>,
+      <Boton key="nq" disabled={bloqueado} tono="noquiero" onClick={() => acciones.responder("no quiero")}>No quiero</Boton>,
     );
     if (g === "ENVIDO" && vista.puntosEnJuegoEnvido === 2)
-      botones.push(<Boton key="e" tono="envido" onClick={() => acciones.responder("envido")}>Envido</Boton>);
+      botones.push(<Boton key="e" disabled={bloqueado} tono="envido" onClick={() => acciones.responder("envido")}>Envido</Boton>);
     if (g === "ENVIDO")
-      botones.push(<Boton key="re" tono="envido" onClick={() => acciones.responder("real envido")}>Real envido</Boton>);
+      botones.push(<Boton key="re" disabled={bloqueado} tono="envido" onClick={() => acciones.responder("real envido")}>Real envido</Boton>);
     if (g !== "FALTA ENVIDO")
-      botones.push(<Boton key="fe" tono="envido" onClick={() => acciones.responder("falta envido")}>Falta envido</Boton>);
+      botones.push(<Boton key="fe" disabled={bloqueado} tono="envido" onClick={() => acciones.responder("falta envido")}>Falta envido</Boton>);
   }
 
   if (meTocaResponder && estado === "ESPERANDO_RESPUESTA_TRUCO") {
     const g = vista.ultimoGrito;
     botones.push(
-      <Boton key="q" tono="quiero" onClick={() => acciones.responder("quiero")}>Quiero</Boton>,
-      <Boton key="nq" tono="noquiero" onClick={() => acciones.responder("no quiero")}>No quiero</Boton>,
+      <Boton key="q" disabled={bloqueado} tono="quiero" onClick={() => acciones.responder("quiero")}>Quiero</Boton>,
+      <Boton key="nq" disabled={bloqueado} tono="noquiero" onClick={() => acciones.responder("no quiero")}>No quiero</Boton>,
     );
     if (g === "TRUCO")
-      botones.push(<Boton key="rt" tono="truco" onClick={() => acciones.responder("retruco")}>Retruco</Boton>);
+      botones.push(<Boton key="rt" disabled={bloqueado} tono="truco" onClick={() => acciones.responder("retruco")}>Retruco</Boton>);
     if (g === "RETRUCO")
-      botones.push(<Boton key="v4" tono="truco" onClick={() => acciones.responder("vale cuatro")}>Vale cuatro</Boton>);
+      botones.push(<Boton key="v4" disabled={bloqueado} tono="truco" onClick={() => acciones.responder("vale cuatro")}>Vale cuatro</Boton>);
     // "El envido está primero": se puede contestar el truco con envido
     if (g === "TRUCO" && vista.manoActual === 1 && !vista.envidoCerrado && vista.puntosEnJuegoEnvido === 0 && !vista.trucoPendiente) {
       botones.push(
-        <Boton key="e" tono="envido" onClick={() => acciones.responder("envido")}>Envido</Boton>,
-        <Boton key="re" tono="envido" onClick={() => acciones.responder("real envido")}>Real envido</Boton>,
-        <Boton key="fe" tono="envido" onClick={() => acciones.responder("falta envido")}>Falta envido</Boton>,
+        <Boton key="e" disabled={bloqueado} tono="envido" onClick={() => acciones.responder("envido")}>Envido</Boton>,
+        <Boton key="re" disabled={bloqueado} tono="envido" onClick={() => acciones.responder("real envido")}>Real envido</Boton>,
+        <Boton key="fe" disabled={bloqueado} tono="envido" onClick={() => acciones.responder("falta envido")}>Falta envido</Boton>,
       );
     }
-    botones.push(<Boton key="m" onClick={() => acciones.cantar("irse_al_mazo")}>Al mazo</Boton>);
+    botones.push(<Boton key="m" disabled={bloqueado} onClick={() => acciones.cantar("irse_al_mazo")}>Al mazo</Boton>);
   }
 
   const yoVisible = puntosCongelados ? { ...yo, puntos: puntosCongelados.yo } : yo;
@@ -392,7 +445,7 @@ export default function Mesa({ vista, conectado, acciones, onSalir, onAbandonar 
                   key={carta.id}
                   carta={carta}
                   tam="lg"
-                  activa={esMiTurno}
+                  activa={esMiTurno && !bloqueado}
                   apagada={!esMiTurno && !esperandoRival}
                   onClick={() => acciones.jugar(i)}
                   className={`anim-repartir ${

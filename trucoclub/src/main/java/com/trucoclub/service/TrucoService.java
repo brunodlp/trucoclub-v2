@@ -256,12 +256,24 @@ public class TrucoService {
     // ACCIONES DEL JUEGO
     // =====================================================================
 
-    public Partida jugarCarta(String id, String nombreJugador, int indice) {
+    /**
+     * Se descarta la acción si todavía se está cantando algo, o si el jugador la mandó mirando un estado
+     * viejo de la mesa (doble click, clicks encolados): así un segundo click no tira otra carta
+     * ni contesta un canto distinto.
+     */
+    private boolean descartar(String mesaId, Partida p, Integer version) {
+        boolean vieja = version != null && version != p.getVersionAccion();
+        if (p.msBloqueo() == 0 && !vieja) return false;
+        publicar(mesaId, p); // que el navegador se ponga al día
+        return true;
+    }
+
+    public Partida jugarCarta(String id, String nombreJugador, int indice, Integer version) {
         Partida p = partidasActivas.get(id);
         if (p == null) return null;
         synchronized (p) {
             Jugador j = obtenerJugadorPorNombre(p, nombreJugador);
-            if (j != null) {
+            if (j != null && !descartar(id, p, version)) {
                 String antes = firma(p);
                 p.realizarJugada(j, indice);
                 despuesDeAccion(id, p, antes);
@@ -270,7 +282,7 @@ public class TrucoService {
         }
     }
 
-    /** Lo dejamos por compatibilidad: ahora el servidor avanza solo, pero si alguien lo llama no rompe nada. */
+    /** Reparte ya la ronda siguiente sin esperar la pausa (solo lo usan los tests; en el juego avanza el reloj). */
     public Partida avanzarSiguienteMano(String mesaId) {
         Partida partida = obtenerPartida(mesaId);
         if (partida == null) return null;
@@ -289,7 +301,7 @@ public class TrucoService {
 
         synchronized (partida) {
             Jugador jugador = obtenerJugadorPorNombre(partida, mensaje.getNombreJugador());
-            if (jugador == null) return partida;
+            if (jugador == null || descartar(mensaje.getMesaId(), partida, mensaje.getVersion())) return partida;
 
             String antes = firma(partida);
             String accion = mensaje.getAccion().toLowerCase().trim();
@@ -330,7 +342,7 @@ public class TrucoService {
 
         synchronized (partida) {
             Jugador jugador = obtenerJugadorPorNombre(partida, mensaje.getNombreJugador());
-            if (jugador == null) return partida;
+            if (jugador == null || descartar(mensaje.getMesaId(), partida, mensaje.getVersion())) return partida;
 
             String antes = firma(partida);
             partida.responder(jugador, mensaje.getAccion().toLowerCase().trim());

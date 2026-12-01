@@ -43,6 +43,7 @@ public record VistaPartida(
         List<Partida.CantoEnvido> envidoCantos, // [mano: "27", pie: "SON BUENAS"]
         int versionAccion,
         long msRestantes,             // milisegundos que le quedan al que tiene que actuar (-1 = sin reloj)
+        long msBloqueo,               // milisegundos que faltan para poder actuar (mientras se canta algo)
         boolean cartaEnMesaEsCuatro,  // si te tiraron un 4 no podés cantar nada
         Partida.MuestraEnvido envidoMostrado, // cartas del que ganó el envido (solo en la pausa entre manos)
         String abandonoDe,            // nombre del que abandonó la partida (o null)
@@ -96,6 +97,7 @@ public record VistaPartida(
                 List.copyOf(p.getEnvidoCantos()),
                 p.getVersionAccion(),
                 p.getVenceTurnoEn() > 0 ? Math.max(0, p.getVenceTurnoEn() - System.currentTimeMillis()) : -1,
+                p.msBloqueo(),
                 p.cartaEnMesaEsCuatro(),
                 p.getEstadoActual() == EstadoJuego.ENTRE_MANOS ? p.getEnvidoMostrar() : null,
                 p.getAbandonoDe(),

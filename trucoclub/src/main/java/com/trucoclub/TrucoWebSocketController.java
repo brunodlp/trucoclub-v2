@@ -4,7 +4,6 @@ import com.trucoclub.model.MensajeAccion;
 import com.trucoclub.model.MensajeJugada;
 import com.trucoclub.service.TrucoService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.stereotype.Controller;
 
@@ -24,13 +23,7 @@ public class TrucoWebSocketController {
     @MessageMapping("/jugar") // Escucha los mensajes que vienen desde /app/jugar
     public void recibirJugada(MensajeJugada mensaje, Principal principal) {
         if (principal == null) return;
-        trucoService.jugarCarta(mensaje.getMesaId(), principal.getName(), mensaje.getCartaIndice());
-    }
-
-    // Ya no hace falta (el servidor reparte solo), lo dejamos para no romper clientes viejos
-    @MessageMapping("/partida/{mesaId}/siguiente")
-    public void avanzarMano(@DestinationVariable String mesaId) {
-        trucoService.avanzarSiguienteMano(mesaId);
+        trucoService.jugarCarta(mensaje.getMesaId(), principal.getName(), mensaje.getCartaIndice(), mensaje.getVersion());
     }
 
     @MessageMapping("/cantar")

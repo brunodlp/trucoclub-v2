@@ -5,6 +5,9 @@ public class MensajeJugada {
     private String jugador;
     private int cartaIndice;
 
+    // versionAccion de la mesa que estaba viendo el jugador (null = cliente viejo que no la manda)
+    private Integer version;
+
     // Getters y Setters
     public String getMesaId() {
         return mesaId;
@@ -29,4 +32,7 @@ public class MensajeJugada {
     public void setCartaIndice(int cartaIndice) {
         this.cartaIndice = cartaIndice;
     }
+
+    public Integer getVersion() { return version; }
+    public void setVersion(Integer version) { this.version = version; }
 }

@@ -69,6 +69,13 @@ public class Partida {
     private long tiempoExtraMs = 0;  // tiempo de más para la próxima jugada (mientras se muestran los tantos)
     private static final long TIEMPO_NUBES_ENVIDO_MS = 5000;
 
+    // --- BLOQUEO: mientras se canta algo nadie puede tirar, cantar ni responder ---
+    // Tienen que coincidir con los tiempos de Mesa.jsx (DURACION_GLOBO_MS y la secuencia de los tantos).
+    public static final long BLOQUEO_CANTO_MS = 1400;  // lo que dura el globo de un canto
+    public static final long BLOQUEO_ENVIDO_MS = 4000; // 900 + 2 tantos x 1400 + 300 hasta sumar los puntos
+    @JsonIgnore
+    private long bloqueadoHasta = 0;
+
     @JsonIgnore // Evita que el mazo viaje al frontend y cause bucles
     private Mazo mazo;
 
@@ -291,6 +298,21 @@ public class Partida {
         this.venceTurnoEn = venceTurnoEn;
     }
 
+    /** Milisegundos que faltan para que se pueda volver a actuar (0 = se puede). */
+    public long msBloqueo() {
+        return Math.max(0, bloqueadoHasta - System.currentTimeMillis());
+    }
+
+    public void desbloquear() {
+        this.bloqueadoHasta = 0;
+    }
+
+    /** Frena las acciones un rato. El que tiene que jugar no pierde ese tiempo de su reloj. */
+    private void bloquear(long ms, long tiempoExtra) {
+        this.bloqueadoHasta = System.currentTimeMillis() + ms;
+        this.tiempoExtraMs = Math.max(this.tiempoExtraMs, tiempoExtra);
+    }
+
     /** Devuelve el tiempo extra pendiente y lo deja en cero (se usa una sola vez). */
     public long consumirTiempoExtra() {
         long extra = tiempoExtraMs;
@@ -345,6 +367,7 @@ public class Partida {
         this.resultadosBazas.clear();
         this.abreBazas.clear();
         this.envidoMostrar = null;
+        desbloquear();
 
         // Reset Envido
         this.envidoCerrado = false;
@@ -428,8 +451,13 @@ public class Partida {
             return false;
         }
 
-        // NUEVO: después de una falta envido no hay nada más para cantar
-        if ("FALTA ENVIDO".equals(ultimoGrito) && estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_ENVIDO) {
+        // Con un retruco o vale cuatro en el aire, el truco ya se aceptó: no hay más envido
+        if (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_TRUCO && puntosPropuestosTruco > 2) {
+            return false;
+        }
+
+        // Los recantos posibles son los mismos que ofrece la pantalla
+        if (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_ENVIDO && !recantoDeEnvidoPermitido(tipoGrito)) {
             return false;
         }
 
@@ -510,6 +538,9 @@ public class Partida {
         Jugador ganador = (j == jugador1) ? jugador2 : jugador1;
         int puntosACobrar;
 
+        // Irse al mazo en vez de contestar un truco nunca paga menos que decir "no quiero"
+        int valorNoQuiero = (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_TRUCO) ? puntosPropuestosTruco - 1 : 0;
+
         // 1. Si el truco ya se aceptó y vale más de 1, SIEMPRE se cobra el valor del Truco
         if (this.puntosEnJuegoTruco > 1) {
             puntosACobrar = this.puntosEnJuegoTruco;
@@ -526,6 +557,7 @@ public class Partida {
             System.out.println("🏳️ " + j.getNombre() + " se fue al mazo. El rival gana " + puntosACobrar);
         }
 
+        puntosACobrar = Math.max(puntosACobrar, valorNoQuiero);
         decir(j, "ME VOY AL MAZO");
         this.ultimoEvento = "";
         finalizarRonda(ganador, puntosACobrar);
@@ -802,7 +834,7 @@ public class Partida {
         envidoCantos.add(new CantoEnvido(pie.getNombre(), tantosPie > tantosMano ? String.valueOf(tantosPie) : "SON BUENAS"));
         envidoSeq++;
         // Mientras se muestran las nubes no le corre el reloj al que tiene que jugar
-        tiempoExtraMs = TIEMPO_NUBES_ENVIDO_MS;
+        bloquear(BLOQUEO_ENVIDO_MS, TIEMPO_NUBES_ENVIDO_MS);
     }
 
     /** NUEVO: registra lo que dijo un jugador para que el front muestre el globo de diálogo. */
@@ -810,6 +842,7 @@ public class Partida {
         this.cantoSeq++;
         this.cantoTexto = texto;
         this.cantoDe = j.getNombre();
+        bloquear(BLOQUEO_CANTO_MS, BLOQUEO_CANTO_MS);
     }
 
     private static String nombreNivelTruco(int nivel) {
@@ -851,6 +884,16 @@ public class Partida {
         return resp.equals("envido") ||
                 resp.equals("real envido") ||
                 resp.equals("falta envido");
+    }
+
+    /** Envido solo sobre un único envido; real envido solo sobre envido; falta sobre todo menos otra falta. */
+    private boolean recantoDeEnvidoPermitido(String r) {
+        return switch (r.toLowerCase()) {
+            case "envido" -> "ENVIDO".equals(ultimoGrito) && puntosEnJuegoEnvido == 2;
+            case "real envido" -> "ENVIDO".equals(ultimoGrito);
+            case "falta envido" -> !"FALTA ENVIDO".equals(ultimoGrito);
+            default -> false;
+        };
     }
 
     private boolean esUnRecantoDeTruco(String r) {

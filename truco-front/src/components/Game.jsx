@@ -263,6 +263,10 @@ function MiMesa({ m, onCancelar, cancelando }) {
 // ==========================================================================
 // Pantalla de Mesas + partida
 // ==========================================================================
+/** Un estado que llega tarde (por la resincronización o la red) no puede pisar a uno más nuevo. */
+const masNueva = (previa, v) =>
+  previa && previa.mesaId === v.mesaId && v.versionAccion < previa.versionAccion ? previa : v;
+
 export default function Juego() {
   const navigate = useNavigate();
   // Se lee una sola vez: si en otra pestaña entra otra cuenta, esta pestaña sigue siendo la misma persona
@@ -382,7 +386,7 @@ export default function Juego() {
 
     const traerEstado = () =>
       pedir(`${API_URL}/api/truco/mesas/${mesa.mesaId}`)
-        .then((v) => activo && setVista(v))
+        .then((v) => activo && setVista((previa) => masNueva(previa, v)))
         .catch(() => {});
 
     const client = new Client({
@@ -397,7 +401,7 @@ export default function Juego() {
         setConectado(true);
         client.subscribe(`/user/queue/partida`, (msg) => {
           const v = JSON.parse(msg.body);
-          if (v.mesaId === mesa.mesaId) setVista(v);
+          if (v.mesaId === mesa.mesaId) setVista((previa) => masNueva(previa, v));
         });
         traerEstado();
       },
@@ -427,7 +431,7 @@ export default function Juego() {
     let activo = true;
     const traer = () =>
       pedir(`${API_URL}/api/truco/mesas/${mesa.mesaId}`)
-        .then((v) => activo && setVista(v))
+        .then((v) => activo && setVista((previa) => masNueva(previa, v)))
         .catch(() => {});
     traer();
     const id = setInterval(traer, 5000);
@@ -437,9 +441,12 @@ export default function Juego() {
     };
   }, [mesa, terminado]);
 
+  // Cada acción lleva la versión de la mesa que se estaba viendo: si el servidor ya avanzó, la descarta.
   const enviar = (destino, cuerpo) => {
     const c = clienteRef.current;
-    if (c && c.connected) c.publish({ destination: destino, body: JSON.stringify(cuerpo) });
+    if (!c || !c.connected) return false;
+    c.publish({ destination: destino, body: JSON.stringify({ ...cuerpo, version: vista?.versionAccion }) });
+    return true;
   };
 
   const acciones = {
