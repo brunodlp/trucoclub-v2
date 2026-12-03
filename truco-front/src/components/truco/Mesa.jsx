@@ -5,17 +5,19 @@ import Marcador from "./Marcador";
 
 const SEGUNDOS_TURNO = 15;
 
-// Tiempos de los cantos. Si los cambiás, actualizá también BLOQUEO_CANTO_MS y BLOQUEO_ENVIDO_MS en Partida.java.
-const DURACION_GLOBO_MS = 1100; // cuánto se ve un canto o una respuesta (igual a BLOQUEO_CANTO_MS en Partida.java)
-const INICIO_TANTOS_MS = 700; // del "quiero" al primer tanto (BLOQUEO_ENVIDO_MS en Partida.java = 700 + 2 x 1400 + 300)
+// Tiempos de los cantos. Los botones se habilitan antes (BLOQUEO_CANTO_MS = 600, BLOQUEO_RESPUESTA_MS = 300 y
+// BLOQUEO_ENVIDO_MS = 700 + 1400 + 400 en Partida.java): el globo y las nubes se siguen viendo mientras jugás.
+const DURACION_GLOBO_MS = 1100; // cuánto se ve un canto o una respuesta
+const INICIO_TANTOS_MS = 700; // del "quiero" al primer tanto
 const ENTRE_TANTOS_MS = 1400; // entre un tanto y el otro
 const SUMAR_PUNTOS_MS = 300; // después del último tanto se suman los puntos
 const OCULTAR_TANTOS_MS = 1500; // después del último tanto desaparecen las nubes
-const MINIMO_ENTRE_ACCIONES_MS = 500; // un doble click no puede ser dos acciones
+const MINIMO_ENTRE_ACCIONES_MS = 300; // un doble click no puede ser dos acciones
 const ESPERA_RESPUESTA_MS = 2500; // si el servidor no contesta una acción, se vuelve a habilitar
 
 const TONOS = {
   envido: "bg-sky-600 active:bg-sky-700 sm:hover:bg-sky-500",
+  flor: "bg-fuchsia-600 active:bg-fuchsia-700 sm:hover:bg-fuchsia-500",
   truco: "bg-orange-500 active:bg-orange-600 sm:hover:bg-orange-400",
   quiero: "bg-emerald-500 active:bg-emerald-600 sm:hover:bg-emerald-400",
   noquiero: "bg-rose-600 active:bg-rose-700 sm:hover:bg-rose-500",
@@ -95,29 +97,35 @@ function useBloqueo(msBloqueo, vista) {
 /** Avatar con un anillo que se va vaciando mientras le corre el tiempo. */
 function Avatar({ nombre, segundos }) {
   const corre = segundos !== null && segundos !== undefined;
-  const radio = 25;
+  const radio = 26;
   const largo = 2 * Math.PI * radio;
   const fraccion = corre ? segundos / SEGUNDOS_TURNO : 0;
   const urgente = corre && segundos <= 5;
+  const color = urgente ? "#fb7185" : "#fcd34d";
   return (
-    <div className="relative w-10 h-10 sm:w-12 sm:h-12 grid place-items-center shrink-0">
+    <div className="relative w-12 h-12 sm:w-14 sm:h-14 grid place-items-center shrink-0">
       {corre && (
-        <svg viewBox="0 0 56 56" className="absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] -rotate-90">
-          <circle cx="28" cy="28" r={radio} fill="none" stroke="rgba(0,0,0,.35)" strokeWidth="3.5" />
+        // Anillo grueso que se va vaciando, con un brillo del mismo color (rojo en los últimos 5 segundos)
+        <svg
+          viewBox="0 0 60 60"
+          className={`absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] -rotate-90 ${urgente ? "animate-pulse" : ""}`}
+          style={{ filter: `drop-shadow(0 0 5px ${color})` }}
+        >
+          <circle cx="30" cy="30" r={radio} fill="none" stroke="rgba(0,0,0,.4)" strokeWidth="5.5" />
           <circle
-            cx="28" cy="28" r={radio} fill="none"
-            stroke={urgente ? "#fb7185" : "#fcd34d"} strokeWidth="3.5" strokeLinecap="round"
+            cx="30" cy="30" r={radio} fill="none"
+            stroke={color} strokeWidth="5.5" strokeLinecap="round"
             strokeDasharray={largo} strokeDashoffset={largo * (1 - fraccion)}
             style={{ transition: "stroke-dashoffset .25s linear" }}
           />
         </svg>
       )}
-      <div className="w-full h-full rounded-full grid place-items-center text-base sm:text-lg font-bold uppercase bg-gradient-to-br from-amber-200 to-amber-500 text-neutral-900">
+      <div className="w-full h-full rounded-full grid place-items-center text-lg sm:text-xl font-bold uppercase bg-gradient-to-br from-amber-200 to-amber-500 text-neutral-900">
         {nombre?.[0] ?? "?"}
       </div>
       {corre && (
-        <span className={`absolute -bottom-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full grid place-items-center text-[10px] font-bold tabular-nums shadow
-          ${urgente ? "bg-rose-500 text-white animate-pulse" : "bg-amber-300 text-neutral-900"}`}>
+        <span className={`absolute -bottom-2 -right-2 min-w-6 h-6 px-1 rounded-full grid place-items-center text-xs font-extrabold tabular-nums shadow ring-2 ring-black/20
+          ${urgente ? "bg-rose-500 text-white" : "bg-amber-300 text-neutral-900"}`}>
           {segundos}
         </span>
       )}
@@ -144,8 +152,8 @@ function Globo({ texto, lado = "arriba" }) {
   );
 }
 
-/** Nube con los tantos del envido. */
-function Nube({ texto, lado = "arriba" }) {
+/** Nube con los tantos del envido (o de la flor). */
+function Nube({ texto, lado = "arriba", tipo = "ENVIDO" }) {
   const esNumero = /^\d+$/.test(texto);
   const pos =
     lado === "abajo"
@@ -157,7 +165,7 @@ function Nube({ texto, lado = "arriba" }) {
         {esNumero ? (
           <span className="flex items-baseline gap-1">
             <span className="text-2xl font-black tabular-nums leading-none">{texto}</span>
-            <span className="text-[10px] font-semibold uppercase text-neutral-500">de envido</span>
+            <span className="text-[10px] font-semibold uppercase text-neutral-500">{tipo === "FLOR" ? "de flor" : "de envido"}</span>
           </span>
         ) : (
           <span className="text-sm font-extrabold">Son buenas</span>
@@ -198,7 +206,8 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
   const { yo, rival } = vista;
   const [bloqueado, intentar] = useBloqueo(vista.msBloqueo, vista);
   const acciones = {
-    jugar: (i) => intentar(() => enviar.jugar(i)),
+    // Si tenés flor y todavía no la cantaste, tocar una carta canta la flor (es obligatoria)
+    jugar: (i) => intentar(() => (vista.puedoCantarFlor && vista.turno === vista.yo.nombre ? enviar.cantar("flor") : enviar.jugar(i))),
     cantar: (a) => intentar(() => enviar.cantar(a)),
     responder: (a) => intentar(() => enviar.responder(a)),
   };
@@ -300,9 +309,21 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
     }
   };
 
+  // Mismos colores que las etiquetas de las mesas: A 15 celeste, A 30 ámbar
+  const colorPuntos = Number(vista.puntosPartido) === 15 ? "bg-sky-300 text-sky-950" : "bg-amber-300 text-amber-950";
+
   // ---------------------------------------------- botones según el momento
   const botones = [];
+  // Con flor podés cantar flor (anula el envido) o jugártela al envido (y perdés la flor en esta mano)
+  const tengoFlor = !!vista.puedoCantarFlor;
+  const botonFlor = (onClick) => (
+    <Boton key="flor" disabled={bloqueado} tono="flor" onClick={onClick}>
+      Flor
+    </Boton>
+  );
+
   if (esMiTurno && !bloqueadoPorCuatro) {
+    if (tengoFlor) botones.push(botonFlor(() => acciones.cantar("flor")));
     if (vista.manoActual === 1 && !vista.envidoCerrado && vista.puntosEnJuegoTruco === 1) {
       botones.push(
         <Boton key="e" disabled={bloqueado} tono="envido" onClick={() => acciones.cantar("envido")}>Envido</Boton>,
@@ -326,6 +347,8 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
 
   if (meTocaResponder && estado === "ESPERANDO_RESPUESTA_ENVIDO") {
     const g = vista.ultimoGrito;
+    // Te cantaron envido y tenés flor: cantar flor anula el envido
+    if (tengoFlor) botones.push(botonFlor(() => acciones.responder("flor")));
     botones.push(
       <Boton key="q" disabled={bloqueado} tono="quiero" onClick={() => acciones.responder("quiero")}>Quiero</Boton>,
       <Boton key="nq" disabled={bloqueado} tono="noquiero" onClick={() => acciones.responder("no quiero")}>No quiero</Boton>,
@@ -346,7 +369,8 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
       botones.push(<Boton key="rt" disabled={bloqueado} tono="truco" onClick={() => acciones.responder("retruco")}>Retruco</Boton>);
     if (g === "RETRUCO")
       botones.push(<Boton key="v4" disabled={bloqueado} tono="truco" onClick={() => acciones.responder("vale cuatro")}>Vale cuatro</Boton>);
-    // "El envido está primero": se puede contestar el truco con envido
+    // "La flor está primero" / "el envido está primero": se puede contestar el truco con flor o envido
+    if (tengoFlor) botones.push(botonFlor(() => acciones.responder("flor")));
     if (g === "TRUCO" && vista.manoActual === 1 && !vista.envidoCerrado && vista.puntosEnJuegoEnvido === 0 && !vista.trucoPendiente) {
       botones.push(
         <Boton key="e" disabled={bloqueado} tono="envido" onClick={() => acciones.responder("envido")}>Envido</Boton>,
@@ -355,6 +379,30 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
       );
     }
     botones.push(<Boton key="m" disabled={bloqueado} onClick={() => acciones.cantar("irse_al_mazo")}>Al mazo</Boton>);
+  }
+
+  // Los dos tienen flor: con flor me achico, contraflor o contraflor al resto.
+  // A la contraflor: quiero, no quiero o al resto. Al resto: quiero o no quiero.
+  if (meTocaResponder && estado === "ESPERANDO_RESPUESTA_FLOR") {
+    const nivel = vista.florNivel;
+    if (nivel === "FLOR") {
+      botones.push(
+        <Boton key="ach" disabled={bloqueado} tono="noquiero" onClick={() => acciones.responder("con flor me achico")}>Con flor me achico</Boton>,
+        <Boton key="cf" disabled={bloqueado} tono="flor" onClick={() => acciones.responder("contraflor")}>Contraflor</Boton>,
+        <Boton key="cfr" disabled={bloqueado} tono="flor" onClick={() => acciones.responder("contraflor al resto")}>Contraflor al resto</Boton>,
+      );
+    } else if (nivel === "CONTRAFLOR") {
+      botones.push(
+        <Boton key="q" disabled={bloqueado} tono="quiero" onClick={() => acciones.responder("quiero")}>Quiero</Boton>,
+        <Boton key="nq" disabled={bloqueado} tono="noquiero" onClick={() => acciones.responder("no quiero")}>No quiero</Boton>,
+        <Boton key="cfr" disabled={bloqueado} tono="flor" onClick={() => acciones.responder("contraflor al resto")}>Contraflor al resto</Boton>,
+      );
+    } else {
+      botones.push(
+        <Boton key="q" disabled={bloqueado} tono="quiero" onClick={() => acciones.responder("quiero")}>Quiero</Boton>,
+        <Boton key="nq" disabled={bloqueado} tono="noquiero" onClick={() => acciones.responder("no quiero")}>No quiero</Boton>,
+      );
+    }
   }
 
   // Para lectores de pantalla: el último tanto que se cantó o, si no, el último canto
@@ -386,7 +434,7 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
               ✕
             </button>
             <Marcador yo={yoVisible} rival={rivalVisible} />
-            <span title="Puntos del partido" className="min-w-9 h-9 px-2 grid place-items-center rounded-xl bg-white text-neutral-900 text-sm font-extrabold tabular-nums shadow">
+            <span title="Puntos del partido" className={`min-w-9 h-9 px-2 grid place-items-center rounded-xl text-sm font-extrabold tabular-nums shadow ${colorPuntos}`}>
               {vista.puntosPartido}
             </span>
           </div>
@@ -397,7 +445,7 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
           {/* RIVAL */}
           <div className="relative flex items-center gap-2.5 mt-2 shrink-0">
             {globoDe(rival.nombre) && <Globo key={globoDe(rival.nombre)} texto={globoDe(rival.nombre)} lado="abajo" />}
-            {nubeDe(rival.nombre) && <Nube texto={nubeDe(rival.nombre).texto} lado="abajo" />}
+            {nubeDe(rival.nombre) && <Nube texto={nubeDe(rival.nombre).texto} lado="abajo" tipo={vista.tantosTipo} />}
             <Avatar nombre={rival.nombre} segundos={segundosDe(rival.nombre)} />
             <span className="text-sm font-semibold text-white/90 max-w-[110px] truncate">{rival.nombre ?? "Rival"}</span>
             <div className="flex -space-x-3 ml-1">
@@ -425,9 +473,14 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
               <div className="absolute inset-0 z-20 grid place-items-center">
                 <div className="anim-pop flex flex-col items-center gap-2 bg-black/55 backdrop-blur-sm ring-1 ring-white/15 rounded-2xl px-4 py-3 shadow-2xl">
                   <span className="text-xs sm:text-sm text-white/80">
-                    <b className="text-white">{vista.envidoMostrado.jugador === yo.nombre ? "Tus" : vista.envidoMostrado.jugador}</b>
-                    {vista.envidoMostrado.jugador === yo.nombre ? " tantos" : ""} ·{" "}
+                    <b className="text-white">
+                      {vista.envidoMostrado.jugador === yo.nombre ? (vista.tantosTipo === "FLOR" ? "Tu flor" : "Tus tantos") : vista.envidoMostrado.jugador}
+                    </b>
+                    {vista.envidoMostrado.jugador !== yo.nombre && vista.tantosTipo === "FLOR" ? " · flor" : ""} ·{" "}
                     <b className="text-amber-300 tabular-nums">{vista.envidoMostrado.tantos}</b>
+                    {vista.tantosTipo === "FLOR" && vista.florPuntos > 0 && (
+                      <b className="text-emerald-300 tabular-nums"> · +{vista.florPuntos}</b>
+                    )}
                   </span>
                   <div className="flex gap-2">
                     {vista.envidoMostrado.cartas.map((c) => (
@@ -444,7 +497,7 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
             <div className="absolute left-1 sm:left-4 bottom-0 z-20 flex flex-col items-center gap-0.5">
               <div className="relative">
                 {globoDe(yo.nombre) && <Globo key={globoDe(yo.nombre)} texto={globoDe(yo.nombre)} />}
-                {nubeDe(yo.nombre) && <Nube texto={nubeDe(yo.nombre).texto} />}
+                {nubeDe(yo.nombre) && <Nube texto={nubeDe(yo.nombre).texto} tipo={vista.tantosTipo} />}
                 <Avatar nombre={yo.nombre} segundos={segundosDe(yo.nombre)} />
               </div>
               <span className="text-[11px] font-semibold text-white/80 max-w-[64px] truncate">{yo.nombre}</span>
@@ -481,8 +534,9 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
               <div className="w-full max-w-xs text-center anim-pop">
                 <p className="text-white/60 text-xs font-medium uppercase tracking-[.2em]">Código de la mesa</p>
                 <p className="font-mono text-5xl font-bold text-white tracking-[.25em] my-3 select-all">{vista.mesaId}</p>
-                <p className="inline-block text-sm font-semibold bg-amber-400 text-neutral-900 rounded-full px-3 py-1 mb-5">
+                <p className={`inline-block text-sm font-semibold rounded-full px-3 py-1 mb-5 ${colorPuntos}`}>
                   Partido a {vista.puntosPartido}
+                  {vista.conFlor ? " · con flor" : ""}
                 </p>
                 <button
                   onClick={copiarLink}

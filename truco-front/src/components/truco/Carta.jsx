@@ -39,7 +39,7 @@ export function Carta({ carta, tam = "lg", onClick, activa = false, apagada = fa
       title={`${numero} de ${palo.toLowerCase()}`}
       className={`${TAMANIOS[tam]} shrink-0 rounded-[9%/6%] transition-all duration-200 select-none
         ${clickeable ? "cursor-pointer hover:-translate-y-4 hover:rotate-0 hover:drop-shadow-[0_18px_22px_rgba(0,0,0,.55)] focus-visible:-translate-y-4 outline-none" : "cursor-default"}
-        ${apagada ? "brightness-[.8] saturate-[.75]" : ""}
+        ${apagada ? "opacity-65 saturate-[.7]" : ""}
         drop-shadow-[0_6px_10px_rgba(0,0,0,.45)] ${className}`}
     >
       <img src={imagenCarta(numero, palo)} alt="" draggable={false} className="block w-full h-auto pointer-events-none" />

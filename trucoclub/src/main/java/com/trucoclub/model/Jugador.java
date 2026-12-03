@@ -112,6 +112,38 @@ public class Jugador {
         return List.of(alta);
     }
 
+    /** Las 3 cartas de la ronda (las que tiene y las que ya tiró). */
+    private List<Carta> cartasDeLaRonda() {
+        List<Carta> todas = new ArrayList<>();
+        if (mano != null) todas.addAll(mano);
+        if (cartasJugadas != null) todas.addAll(cartasJugadas);
+        return todas;
+    }
+
+    /** FLOR: las tres cartas del mismo palo. */
+    public boolean tieneFlor() {
+        List<Carta> todas = cartasDeLaRonda();
+        if (todas.size() != 3) return false;
+        String palo = todas.get(0).getPalo();
+        return todas.stream().allMatch(c -> c.getPalo().equals(palo));
+    }
+
+    /**
+     * Puntos de la flor: se cuentan como los tantos del envido, 20 + las dos cartas que más valen
+     * para el envido (las figuras valen 0). Ej: 7, 6 y 12 de oro = 20 + 7 + 6 = 33.
+     */
+    public int calcularFlor() {
+        if (!tieneFlor()) return 0;
+        List<Integer> valores = new ArrayList<>(cartasDeLaRonda().stream().map(Carta::getValorEnvido).toList());
+        valores.sort(java.util.Comparator.reverseOrder());
+        return 20 + valores.get(0) + valores.get(1);
+    }
+
+    /** Las cartas de la flor (para mostrarlas al terminar la ronda). */
+    public List<Carta> cartasDeLaFlor() {
+        return tieneFlor() ? List.copyOf(cartasDeLaRonda()) : List.of();
+    }
+
     // Método para jugar una carta y sacarla de la mano
     public Carta jugarCarta(int indice) {
         Carta carta = mano.remove(indice);

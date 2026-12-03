@@ -29,6 +29,7 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
   // Arranca en $1.000 si le alcanza; si no, en Gratis
   const [indice, setIndice] = useState(() => (saldo >= 1000 && montos.includes(1000) ? montos.indexOf(1000) : 0));
   const [puntos, setPuntos] = useState(30);
+  const [conFlor, setConFlor] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState("");
 
@@ -46,7 +47,7 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
       await pedir(`${API_URL}/api/truco/mesas`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ monto, puntos }),
+        body: JSON.stringify({ monto, puntos, flor: conFlor }),
       });
       onCreada();
     } catch (e) {
@@ -113,17 +114,28 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
         ))}
       </div>
 
-      <p className={`text-xs font-semibold mt-8 mb-2.5 transition ${alcanza ? "text-white/60" : "text-white/25"}`}>¿A cuántos puntos?</p>
-      <div className={`grid grid-cols-2 p-1 rounded-full bg-white/[.06] ring-1 ring-white/10 text-sm font-bold transition ${alcanza ? "" : "opacity-30"}`}>
-        {[15, 30].map((p) => (
-          <button
-            key={p}
-            disabled={!alcanza}
-            onClick={() => setPuntos(p)}
-            className={`h-10 rounded-full transition disabled:cursor-not-allowed ${puntos === p && alcanza ? "bg-white text-neutral-900" : "text-white/60"}`}
-          >
-            A {p}
-          </button>
+      {/* Opciones de la partida: puntos y flor, una al lado de la otra */}
+      <div className={`grid grid-cols-2 gap-3 mt-8 transition ${alcanza ? "" : "opacity-30"}`}>
+        {[
+          ["¿A cuántos puntos?", puntos, setPuntos, [[15, "A 15"], [30, "A 30"]]],
+          ["¿Con flor?", conFlor, setConFlor, [[false, "No"], [true, "Sí"]]],
+        ].map(([titulo, actual, cambiar, opciones]) => (
+          <div key={titulo}>
+            <p className="text-xs font-semibold text-white/60 mb-2.5">{titulo}</p>
+            <div className="grid grid-cols-2 p-1 rounded-full bg-white/[.06] ring-1 ring-white/10 text-sm font-bold">
+              {opciones.map(([valor, texto]) => (
+                <button
+                  key={texto}
+                  disabled={!alcanza}
+                  onClick={() => cambiar(valor)}
+                  aria-pressed={actual === valor}
+                  className={`h-10 rounded-full transition disabled:cursor-not-allowed ${actual === valor && alcanza ? "bg-white text-neutral-900" : "text-white/60"}`}
+                >
+                  {texto}
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
 
@@ -156,15 +168,42 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
 // ==========================================================================
 // Tarjetas de la sala
 // ==========================================================================
+/** Etiqueta fucsia para las mesas que se juegan con flor (mismo color que el botón Flor de la mesa). */
+function ChipFlor() {
+  return (
+    <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-fuchsia-500/15 ring-1 ring-fuchsia-400/40 text-fuchsia-300 text-[11px] font-bold tracking-tight whitespace-nowrap">
+      Con flor
+    </span>
+  );
+}
+
+/** Etiqueta con los puntos de la mesa: A 15 en celeste (partida corta), A 30 en ámbar (partida larga). */
+function ChipPuntos({ puntos }) {
+  const corta = Number(puntos) === 15;
+  return (
+    <span
+      className={`inline-flex items-center h-6 px-2.5 rounded-full ring-1 text-[11px] font-bold tracking-tight whitespace-nowrap ${
+        corta ? "bg-sky-400/15 ring-sky-400/40 text-sky-300" : "bg-amber-300/15 ring-amber-300/40 text-amber-200"
+      }`}
+    >
+      A {puntos}
+    </span>
+  );
+}
+
 function TarjetaMesa({ m, onJugar }) {
   return (
     <li className="rounded-3xl bg-white/[.05] ring-1 ring-white/10 p-4 flex items-center gap-4">
       <div className="min-w-0 flex-1">
         <p className={`text-2xl font-black tracking-tight tabular-nums ${Number(m.monto) === 0 ? "text-emerald-300" : ""}`}>{textoMonto(m.monto)}</p>
-        <p className="text-xs text-white/50 mt-0.5 truncate">
-          A {m.puntos} · de <span className="text-white/80 font-semibold">{m.creador}</span>
+        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+          <ChipPuntos puntos={m.puntos} />
+          {m.conFlor && <ChipFlor />}
+        </div>
+        <p className="text-xs text-white/50 mt-2 truncate">
+          de <span className="text-white/80 font-semibold">{m.creador}</span>
+          <span className="text-emerald-300/90 tabular-nums"> · {Number(m.monto) === 0 ? "Para practicar" : `Premio ${pesos.format(m.premio)}`}</span>
         </p>
-        <p className="text-xs text-emerald-300/90 mt-1 tabular-nums">{Number(m.monto) === 0 ? "Para practicar" : `Premio ${pesos.format(m.premio)}`}</p>
       </div>
       <button
         onClick={() => onJugar(m)}
@@ -238,8 +277,12 @@ function MiMesa({ m, onCancelar, cancelando }) {
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold text-amber-200">Tu mesa · esperando rival</p>
           <p className="text-2xl font-black tracking-tight tabular-nums">
-            {textoMonto(m.monto)} <span className="text-sm font-semibold text-white/50">a {m.puntos}</span>
+            {textoMonto(m.monto)}
           </p>
+          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+            <ChipPuntos puntos={m.puntos} />
+            {m.conFlor && <ChipFlor />}
+          </div>
         </div>
         <button
           onClick={onCancelar}
@@ -595,13 +638,14 @@ export default function Juego() {
             {[
               ["Contra", aJugar.creador],
               ["A", `${aJugar.puntos} puntos`],
+              ["Flor", aJugar.conFlor ? "Con flor" : "Sin flor"],
               ["Ponés", textoMonto(aJugar.monto)],
               ["Premio si ganás", Number(aJugar.monto) === 0 ? "Partida gratis" : pesos.format(aJugar.premio)],
               ...(Number(aJugar.monto) > 0 ? [["Tu saldo", saldoVisible(saldo, oculto)]] : []),
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between py-2.5 text-sm">
                 <span className="text-white/50">{k}</span>
-                <span className={`font-semibold tabular-nums ${k === "Premio si ganás" ? "text-emerald-300" : ""}`}>{v}</span>
+                <span className={`font-semibold tabular-nums ${k === "Premio si ganás" ? "text-emerald-300" : k === "Flor" && aJugar.conFlor ? "text-fuchsia-300" : ""}`}>{v}</span>
               </div>
             ))}
           </div>

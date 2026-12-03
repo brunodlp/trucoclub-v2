@@ -40,8 +40,8 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class TrucoService {
 
-    private static final long PAUSA_ENTRE_MANOS_MS = 2750;
-    private static final long PAUSA_CON_ENVIDO_MS = 4250; // un poco más para ver las cartas del envido
+    private static final long PAUSA_ENTRE_MANOS_MS = 2000;
+    private static final long PAUSA_CON_ENVIDO_MS = 3500; // un poco más para ver las cartas del envido o la flor
     public static final long TIEMPO_TURNO_MS = 15000;   // 15 segundos para tirar o responder
     private static final long MARGEN_RED_MS = 700;      // un poquito de margen por la demora de internet
     private static final String LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -53,11 +53,11 @@ public class TrucoService {
     }
 
     /** Datos de la plata de cada mesa (el id es el de la tabla "mesas"). */
-    private record Apuesta(Long id, BigDecimal monto, BigDecimal premio, int puntos, String creador, long creadaEn) {
+    private record Apuesta(Long id, BigDecimal monto, BigDecimal premio, int puntos, String creador, long creadaEn, boolean conFlor) {
     }
 
     /** Una mesa esperando rival, como se ve en la sala. */
-    public record MesaSala(String mesaId, String creador, BigDecimal monto, BigDecimal premio, int puntos, boolean mia) {
+    public record MesaSala(String mesaId, String creador, BigDecimal monto, BigDecimal premio, int puntos, boolean mia, boolean conFlor) {
     }
 
     /** La sala: mesas esperando rival, mi mesa (si estoy esperando), la partida en juego y mi saldo. */
@@ -107,7 +107,7 @@ public class TrucoService {
                     if (a == null) continue;
                     boolean mia = a.creador().equals(usuario);
                     if (mia) esperando = e.getKey();
-                    mesas.add(new MesaSala(e.getKey(), a.creador(), a.monto(), a.premio(), a.puntos(), mia));
+                    mesas.add(new MesaSala(e.getKey(), a.creador(), a.monto(), a.premio(), a.puntos(), mia, a.conFlor()));
                 } else if (estado != EstadoJuego.TERMINADO && asientoDe(p, usuario) != null) {
                     jugando = e.getKey();
                 }
@@ -115,7 +115,7 @@ public class TrucoService {
         }
         // primero la mía, después las más nuevas
         mesas.sort(Comparator.comparing(MesaSala::mia).reversed()
-                .thenComparing(m -> -apuestas.getOrDefault(m.mesaId(), new Apuesta(0L, null, null, 0, "", 0)).creadaEn()));
+                .thenComparing(m -> -apuestas.getOrDefault(m.mesaId(), new Apuesta(0L, null, null, 0, "", 0, false)).creadaEn()));
         BigDecimal saldo = usuarioRepository.findByUsername(usuario)
                 .map(u -> u.getSaldo() == null ? BigDecimal.ZERO : u.getSaldo()).orElse(BigDecimal.ZERO);
         return new Sala(mesas, esperando, jugando, saldo);
@@ -126,6 +126,11 @@ public class TrucoService {
      * El creador se queda en la sala hasta que alguien entre.
      */
     public MesaInfo crearMesa(String creador, BigDecimal monto, int puntosMax) {
+        return crearMesa(creador, monto, puntosMax, false);
+    }
+
+    /** Igual, eligiendo si se juega con flor. */
+    public MesaInfo crearMesa(String creador, BigDecimal monto, int puntosMax, boolean conFlor) {
         if (creador == null || creador.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta el nombre del jugador");
         }
@@ -135,15 +140,15 @@ public class TrucoService {
         // Primero la plata: si no le alcanza o ya tiene una mesa, esto corta acá
         Long apuestaId = apuestaService.crear(creador, monto, puntosMax);
         try {
-            Partida partida = new Partida(new Jugador(creador), new Jugador(""), puntosMax);
+            Partida partida = new Partida(new Jugador(creador), new Jugador(""), puntosMax, conFlor);
             partida.esperarRival();
             BigDecimal valor = monto.setScale(2);
             BigDecimal premio = MontosMesa.premio(valor);
             partida.setApuesta(valor, premio);
 
             String id = reservarCodigo(partida);
-            apuestas.put(id, new Apuesta(apuestaId, valor, premio, puntosMax, creador, System.currentTimeMillis()));
-            System.out.println("🃏 Mesa " + id + " de $" + valor + " creada por " + creador + " a " + puntosMax);
+            apuestas.put(id, new Apuesta(apuestaId, valor, premio, puntosMax, creador, System.currentTimeMillis(), conFlor));
+            System.out.println("🃏 Mesa " + id + " de $" + valor + " creada por " + creador + " a " + puntosMax + (conFlor ? " con flor" : ""));
             return new MesaInfo(id, "j1");
         } catch (RuntimeException e) {
             apuestaService.cancelar(apuestaId); // si algo falló, le devolvemos la plata
@@ -326,6 +331,9 @@ public class TrucoService {
                 }
                 case "truco", "retruco", "vale cuatro" -> {
                     if (esMiTurno) partida.cantarTruco(jugador, accion);
+                }
+                case "flor" -> {
+                    if (esMiTurno) partida.cantarFlor(jugador);
                 }
                 default -> System.out.println("⚠️ Canto desconocido: " + accion);
             }

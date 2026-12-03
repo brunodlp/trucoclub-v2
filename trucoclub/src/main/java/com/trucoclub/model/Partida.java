@@ -51,6 +51,31 @@ public class Partida {
     private String ganadorPartido = null;
     private String abandonoDe = null;               // NUEVO: nombre del que abandonó (si alguien abandonó)
 
+    // --- FLOR (solo en mesas "con flor") ---
+    // Flor = 3 cartas del mismo palo. Se canta en la primera baza, antes de tirar la primera carta.
+    // El que tiene flor puede elegir cantar envido en vez de flor: en ese caso renuncia a su flor en esa mano.
+    // Cuando alguien canta flor, el envido se anula. Si el rival no tiene flor son 3 puntos.
+    // Si el rival también tiene flor (reglamento oficial), contesta:
+    //   "con flor me achico"  -> no se comparan: 4 al que cantó flor primero.
+    //   "contraflor"          -> se juega por 6. Quiero: se comparan, 6 al ganador. No quiero: 4 al que cantó
+    //                            contraflor. También se puede subir a contraflor al resto.
+    //   "contraflor al resto" -> quiero: el que tiene la mejor flor gana el partido. No quiero: 4 al que la cantó
+    //                            (6 si venía de una contraflor).
+    // Los puntos de la flor se anotan al terminar la mano (después de jugarse el truco), mostrando las cartas.
+    private boolean conFlor = false;
+    @JsonIgnore
+    private Jugador florCantor = null;
+    @JsonIgnore
+    private final java.util.Set<String> renunciaronFlor = new java.util.HashSet<>(); // cantaron envido teniendo flor      // el que cantó flor primero en esta ronda
+    private boolean florResuelta = false;   // ya se cobró la flor de esta ronda
+    private String florNivel = "";          // FLOR | CONTRAFLOR | CONTRAFLOR AL RESTO
+    @JsonIgnore
+    private int florPuntosNoQuiero = 0;     // lo que se cobra si el último canto de flor no se quiere
+    private String tantosTipo = "ENVIDO";   // de qué son los tantos que se muestran: ENVIDO o FLOR
+    @JsonIgnore
+    private Jugador florGanador = null;     // quién se anota la flor al terminar la mano
+    private int florPuntos = 0;             // cuánto se anota (se suma al terminar la mano)
+
     // --- NUEVO: CANTO DE LOS TANTOS DEL ENVIDO (el mano primero; el pie dice "SON BUENAS" si pierde) ---
     public record CantoEnvido(String jugador, String texto) {
     }
@@ -69,10 +94,12 @@ public class Partida {
     private long tiempoExtraMs = 0;  // tiempo de más para la próxima jugada (mientras se muestran los tantos)
     private static final long TIEMPO_NUBES_ENVIDO_MS = 4800;
 
-    // --- BLOQUEO: mientras se canta algo nadie puede tirar, cantar ni responder ---
-    // Tienen que coincidir con los tiempos de Mesa.jsx (DURACION_GLOBO_MS y la secuencia de los tantos).
-    public static final long BLOQUEO_CANTO_MS = 1100;  // lo que dura el globo de un canto
-    public static final long BLOQUEO_ENVIDO_MS = 3800; // 700 + 2 tantos x 1400 + 300 hasta sumar los puntos
+    // --- BLOQUEO: un ratito después de un canto nadie puede tirar, cantar ni responder ---
+    // Es corto a propósito para que el juego sea fluido: solo evita tocar un botón que apareció recién.
+    // (El globo del canto se sigue viendo 1,1 s en Mesa.jsx; los clicks viejos los frena la versión de la mesa.)
+    public static final long BLOQUEO_CANTO_MS = 600;     // después de cantar truco, envido, flor, etc.
+    public static final long BLOQUEO_RESPUESTA_MS = 300; // después de un "quiero" / "no quiero" / "me achico"
+    public static final long BLOQUEO_ENVIDO_MS = 2500;   // 700 + 1400 (aparece el segundo tanto) + 400
     @JsonIgnore
     private long bloqueadoHasta = 0;
 
@@ -92,6 +119,17 @@ public class Partida {
         this.monto = monto;
         this.premio = premio;
     }
+
+    public Partida(Jugador j1, Jugador j2, int puntos, boolean conFlor) {
+        this(j1, j2, puntos);
+        this.conFlor = conFlor;
+    }
+
+    public boolean isConFlor() { return conFlor; }
+    public boolean isFlorResuelta() { return florResuelta; }
+    public String getFlorNivel() { return florNivel; }
+    public String getTantosTipo() { return tantosTipo; }
+    public int getFlorPuntos() { return florPuntos; }
 
     public Partida(Jugador j1, Jugador j2, int puntos) {
         this.jugador1 = j1;
@@ -309,7 +347,8 @@ public class Partida {
 
     /** Frena las acciones un rato. El que tiene que jugar no pierde ese tiempo de su reloj. */
     private void bloquear(long ms, long tiempoExtra) {
-        this.bloqueadoHasta = System.currentTimeMillis() + ms;
+        // Nunca acorta un bloqueo que ya estaba (ej: el "quiero" del envido y después los tantos)
+        this.bloqueadoHasta = Math.max(this.bloqueadoHasta, System.currentTimeMillis() + ms);
         this.tiempoExtraMs = Math.max(this.tiempoExtraMs, tiempoExtra);
     }
 
@@ -332,7 +371,8 @@ public class Partida {
     public boolean esperaAccion() {
         return estadoActual == EstadoJuego.ESPERANDO_CARTA
                 || estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_ENVIDO
-                || estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_TRUCO;
+                || estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_TRUCO
+                || estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_FLOR;
     }
 
     /**
@@ -348,6 +388,11 @@ public class Partida {
                 || estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_TRUCO) && quienDebeResponder != null) {
             Jugador j = quienDebeResponder;
             responder(j, "no quiero");
+            this.ultimoEvento = "";
+        } else if (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_FLOR && quienDebeResponder != null) {
+            // Sin respuesta: a una flor se contesta contraflor, a una contraflor quiero, al resto no quiero
+            String auto = "FLOR".equals(florNivel) ? "con flor me achico" : "no quiero";
+            responder(quienDebeResponder, auto);
             this.ultimoEvento = "";
         }
     }
@@ -373,6 +418,15 @@ public class Partida {
         this.envidoCerrado = false;
         this.puntosEnJuegoEnvido = 0;
         this.puntosAnterioresEnvido = 0;
+
+        // Reset Flor
+        this.florCantor = null;
+        this.renunciaronFlor.clear();
+        this.florResuelta = false;
+        this.florNivel = "";
+        this.florPuntosNoQuiero = 0;
+        this.florGanador = null;
+        this.florPuntos = 0;
 
         // Reset Truco
         this.puntosEnJuegoTruco = 1;
@@ -401,6 +455,12 @@ public class Partida {
             return;
         if (estadoActual != EstadoJuego.ESPERANDO_CARTA) {
             System.out.println("⚠️ No podés tirar carta, hay un grito pendiente.");
+            return;
+        }
+
+        // La flor es obligatoria: si la tiene y no la cantó, se canta antes de tirar (y la carta no sale)
+        if (puedeCantarFlor(j)) {
+            cantarFlor(j);
             return;
         }
 
@@ -445,6 +505,7 @@ public class Partida {
             return false;
         }
 
+
         // NUEVO: con el truco ya querido no se puede cantar envido
         if (puntosEnJuegoTruco > 1) {
             System.out.println("No se puede cantar envido: el truco ya está querido.");
@@ -487,6 +548,9 @@ public class Partida {
             default:
                 return false;
         }
+
+        // El que canta envido teniendo flor se la juega al envido: renuncia a su flor en esta mano
+        if (conFlor && elQueCanta.tieneFlor()) renunciaronFlor.add(elQueCanta.getNombre());
 
         // 4. Cambio de estado y asignación de respuesta
         this.estadoActual = EstadoJuego.ESPERANDO_RESPUESTA_ENVIDO;
@@ -574,6 +638,26 @@ public class Partida {
             return;
         }
 
+        // --- FLOR ---
+        if (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_FLOR) {
+            procesarRespuestaFlor(j, respuesta);
+            return;
+        }
+        // Si te cantan envido y tenés flor, podés cantar flor (anula el envido)...
+        if (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_ENVIDO && "flor".equalsIgnoreCase(respuesta)) {
+            cantarFlor(j);
+            return;
+        }
+        // ...o jugártela al envido: contestar el envido teniendo flor es renunciar a la flor en esta mano
+        if (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_ENVIDO && conFlor && j.tieneFlor()) {
+            renunciaronFlor.add(j.getNombre());
+        }
+        // "La flor está primero": se puede contestar el truco con flor
+        if (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_TRUCO && "flor".equalsIgnoreCase(respuesta)) {
+            cantarFlor(j);
+            return;
+        }
+
         // --- CASO ESPECIAL: Envido como respuesta al Truco ("el envido está primero") ---
         if (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_TRUCO && esUnRecantoDeEnvido(respuesta)) {
             // ARREGLO: solo dejamos el truco en pausa si el envido realmente se pudo cantar
@@ -589,6 +673,160 @@ public class Partida {
         } else if (estadoActual == EstadoJuego.ESPERANDO_RESPUESTA_TRUCO) {
             procesarRespuestaTruco(j, respuesta);
         }
+    }
+
+    // =====================================================================
+    // FLOR
+    // =====================================================================
+
+    private Jugador rivalDe(Jugador j) {
+        return (j == jugador1) ? jugador2 : jugador1;
+    }
+
+    /**
+     * Puede cantar flor ahora: mesa con flor, la tiene, es la primera baza, todavía no tiró ninguna carta,
+     * nadie cantó flor en esta ronda, y es su momento (su turno, o contestando un envido o el primer truco).
+     */
+    public boolean puedeCantarFlor(Jugador j) {
+        if (!conFlor || j == null || florResuelta || florCantor != null) return false;
+        if (renunciaronFlor.contains(j.getNombre())) return false;
+        if (manoActual != 1 || !j.getCartasJugadas().isEmpty() || !j.tieneFlor()) return false;
+        return switch (estadoActual) {
+            case ESPERANDO_CARTA -> turnoActual == j;
+            case ESPERANDO_RESPUESTA_ENVIDO -> quienDebeResponder == j;
+            case ESPERANDO_RESPUESTA_TRUCO -> quienDebeResponder == j && puntosPropuestosTruco == 2 && puntosEnJuegoTruco == 1;
+            default -> false;
+        };
+    }
+
+    /** Devuelve true si la flor se cantó. */
+    public boolean cantarFlor(Jugador j) {
+        if (!puedeCantarFlor(j)) return false;
+
+        switch (estadoActual) {
+            case ESPERANDO_CARTA -> this.jugadorQueTeniaElTurnoAntesDelEnvido = this.turnoActual;
+            case ESPERANDO_RESPUESTA_TRUCO -> {
+                // El truco queda en pausa hasta que se resuelva la flor
+                this.trucoGritadoPendiente = true;
+                this.jugadorQueTeniaElTurnoAntesDelEnvido = this.turnoActual;
+            }
+            case ESPERANDO_RESPUESTA_ENVIDO -> {
+                // La flor anula el envido: no se cobra nada del envido
+                this.puntosEnJuegoEnvido = 0;
+                this.puntosAnterioresEnvido = 0;
+            }
+            default -> { }
+        }
+        this.envidoCerrado = true; // con flor no hay más envido en esta ronda
+        this.florCantor = j;
+        decir(j, "FLOR");
+        System.out.println("🌸 " + j.getNombre() + " cantó FLOR");
+
+        Jugador rival = rivalDe(j);
+        if (rival.tieneFlor()) {
+            // Los dos tienen flor: contesta el otro
+            this.estadoActual = EstadoJuego.ESPERANDO_RESPUESTA_FLOR;
+            this.quienDebeResponder = rival;
+            this.florNivel = "FLOR";
+            this.florPuntosNoQuiero = 4;
+            this.ultimoGrito = "FLOR";
+        } else {
+            // Nadie más tiene flor: 3 puntos y se sigue
+            terminarFlor(j, 3, j);
+        }
+        return true;
+    }
+
+    private void procesarRespuestaFlor(Jugador j, String respuesta) {
+        String r = respuesta.toLowerCase();
+        Jugador otro = rivalDe(j);
+        switch (florNivel) {
+            case "FLOR" -> {
+                switch (r) {
+                    // No se comparan las flores: 4 al que cantó flor primero
+                    case "con flor me achico", "me achico", "no quiero" -> {
+                        decir(j, "CON FLOR ME ACHICO");
+                        terminarFlor(otro, 4, j);
+                    }
+                    case "contraflor", "flor" -> subirFlor(j, "CONTRAFLOR", 4);
+                    case "contraflor al resto" -> subirFlor(j, "CONTRAFLOR AL RESTO", 4);
+                    default -> { }
+                }
+            }
+            case "CONTRAFLOR" -> {
+                switch (r) {
+                    case "quiero" -> {
+                        decir(j, "QUIERO");
+                        Jugador ganador = cantarFlores();
+                        terminarFlor(ganador, 6, j);
+                    }
+                    case "no quiero" -> {
+                        decir(j, "NO QUIERO");
+                        terminarFlor(otro, florPuntosNoQuiero, j);
+                    }
+                    case "contraflor al resto" -> subirFlor(j, "CONTRAFLOR AL RESTO", 6);
+                    default -> { }
+                }
+            }
+            case "CONTRAFLOR AL RESTO" -> {
+                switch (r) {
+                    case "quiero" -> {
+                        decir(j, "QUIERO");
+                        Jugador ganador = cantarFlores();
+                        // La mejor flor gana el partido
+                        terminarFlor(ganador, puntosPartido - ganador.getPuntos(), j);
+                    }
+                    case "no quiero" -> {
+                        decir(j, "NO QUIERO");
+                        terminarFlor(otro, florPuntosNoQuiero, j);
+                    }
+                    default -> { }
+                }
+            }
+            default -> { }
+        }
+    }
+
+    /** Contraflor / contraflor al resto: ahora contesta el otro. */
+    private void subirFlor(Jugador j, String nivel, int puntosSiNoQuiere) {
+        decir(j, nivel);
+        this.florNivel = nivel;
+        this.florPuntosNoQuiero = puntosSiNoQuiere;
+        this.quienDebeResponder = rivalDe(j);
+        this.ultimoGrito = nivel;
+    }
+
+    /**
+     * Queda decidido quién se lleva la flor y cuánto. Los puntos se anotan al terminar la mano
+     * (después de jugarse el truco), cuando el que la ganó muestra sus cartas.
+     * Mientras tanto la ronda sigue donde estaba (turno, o el truco en pausa).
+     */
+    private void terminarFlor(Jugador ganador, int puntos, Jugador ultimoQueHablo) {
+        this.florResuelta = true;
+        this.florNivel = "";
+        this.quienDebeResponder = null;
+        this.ultimoEvento = "";
+        this.florGanador = ganador;
+        this.florPuntos = puntos;
+        this.envidoMostrar = new MuestraEnvido(ganador.getNombre(), ganador.calcularFlor(), ganador.cartasDeLaFlor());
+        this.tantosTipo = "FLOR";
+        volverAlEstadoAnterior(ultimoQueHablo);
+    }
+
+    /** Los dos muestran la flor (el mano primero; el pie dice "SON BUENAS" si pierde). Gana el mano si empatan. */
+    private Jugador cantarFlores() {
+        Jugador pie = rivalDe(mano);
+        int florMano = mano.calcularFlor();
+        int florPie = pie.calcularFlor();
+        Jugador ganador = florPie > florMano ? pie : mano;
+        envidoMostrar = new MuestraEnvido(ganador.getNombre(), ganador.calcularFlor(), ganador.cartasDeLaFlor());
+        envidoCantos = new ArrayList<>();
+        envidoCantos.add(new CantoEnvido(mano.getNombre(), String.valueOf(florMano)));
+        envidoCantos.add(new CantoEnvido(pie.getNombre(), florPie > florMano ? String.valueOf(florPie) : "SON BUENAS"));
+        tantosTipo = "FLOR";
+        envidoSeq++;
+        bloquear(BLOQUEO_ENVIDO_MS, TIEMPO_NUBES_ENVIDO_MS);
+        return ganador;
     }
 
     private void procesarRespuestaEnvido(Jugador j, String respuesta) {
@@ -753,6 +991,17 @@ public class Partida {
         this.ganadorUltimaRonda = ganadorRonda.getNombre();
         this.puntosUltimaRonda = puntosAñadir;
 
+        // 0. La flor se anota al terminar la mano, antes que el truco (el que la ganó muestra las cartas)
+        if (florGanador != null && florPuntos > 0) {
+            sumarPuntosJugador(florGanador, florPuntos);
+            florGanador = null;
+            if (this.estadoActual == EstadoJuego.TERMINADO) {
+                this.turnoActual = null;
+                this.quienDebeResponder = null;
+                return;
+            }
+        }
+
         // 1. Sumamos los puntos
         sumarPuntosJugador(ganadorRonda, puntosAñadir);
 
@@ -832,6 +1081,7 @@ public class Partida {
         envidoCantos = new ArrayList<>();
         envidoCantos.add(new CantoEnvido(mano.getNombre(), String.valueOf(tantosMano)));
         envidoCantos.add(new CantoEnvido(pie.getNombre(), tantosPie > tantosMano ? String.valueOf(tantosPie) : "SON BUENAS"));
+        tantosTipo = "ENVIDO";
         envidoSeq++;
         // Mientras se muestran las nubes no le corre el reloj al que tiene que jugar
         bloquear(BLOQUEO_ENVIDO_MS, TIEMPO_NUBES_ENVIDO_MS);
@@ -842,7 +1092,9 @@ public class Partida {
         this.cantoSeq++;
         this.cantoTexto = texto;
         this.cantoDe = j.getNombre();
-        bloquear(BLOQUEO_CANTO_MS, BLOQUEO_CANTO_MS);
+        boolean esRespuesta = texto.equals("QUIERO") || texto.equals("NO QUIERO") || texto.equals("CON FLOR ME ACHICO");
+        long ms = esRespuesta ? BLOQUEO_RESPUESTA_MS : BLOQUEO_CANTO_MS;
+        bloquear(ms, ms);
     }
 
     private static String nombreNivelTruco(int nivel) {

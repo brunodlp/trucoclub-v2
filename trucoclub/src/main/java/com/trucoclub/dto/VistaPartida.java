@@ -49,7 +49,12 @@ public record VistaPartida(
         String abandonoDe,            // nombre del que abandonó la partida (o null)
         List<String> abreBazas,       // quién tiró primero en cada baza (para apilar las cartas en orden)
         java.math.BigDecimal monto,   // lo que puso cada uno
-        java.math.BigDecimal premio   // lo que cobra el ganador
+        java.math.BigDecimal premio,  // lo que cobra el ganador
+        boolean conFlor,              // la mesa se juega con flor
+        boolean puedoCantarFlor,      // yo tengo flor y es el momento de cantarla
+        String florNivel,             // FLOR | CONTRAFLOR | CONTRAFLOR AL RESTO (mientras se contesta)
+        String tantosTipo,            // los tantos que se muestran son de ENVIDO o de FLOR
+        int florPuntos                // lo que se anota la flor de esta mano (se suma al terminar la mano)
 ) {
 
     public record VistaYo(String nombre, int puntos, int tantos, List<Carta> mano, List<Carta> cartasJugadas) {
@@ -103,7 +108,12 @@ public record VistaPartida(
                 p.getAbandonoDe(),
                 List.copyOf(p.getAbreBazas()),
                 p.getMonto(),
-                p.getPremio()
+                p.getPremio(),
+                p.isConFlor(),
+                !esperando && p.puedeCantarFlor(yo),
+                p.getFlorNivel(),
+                p.getTantosTipo(),
+                p.getFlorPuntos()
         );
     }
 

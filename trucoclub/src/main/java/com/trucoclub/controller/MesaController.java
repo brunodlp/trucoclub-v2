@@ -17,7 +17,7 @@ import java.util.Map;
  *
  *  GET  /api/truco/mesas                    -> la sala: mesas esperando rival, mi mesa, mi partida y mi saldo
  *  GET  /api/truco/mesas/opciones           -> montos que se pueden elegir y comisión
- *  POST /api/truco/mesas  {monto, puntos}   -> crea la mesa (descuenta la apuesta) y quedás esperando en la sala
+ *  POST /api/truco/mesas  {monto, puntos, flor}   -> crea la mesa (descuenta la apuesta) y quedás esperando en la sala
  *  POST /api/truco/mesas/{id}/unirse        -> entrás (descuenta la apuesta) y arranca la partida
  *  POST /api/truco/mesas/{id}/cancelar      -> cerrás tu mesa antes de que entre alguien (te devuelve la apuesta)
  *  GET  /api/truco/mesas/{id}               -> estado de la partida visto por vos
@@ -30,7 +30,7 @@ import java.util.Map;
 public class MesaController {
 
     /** Lo que manda el front para crear una mesa. */
-    public record NuevaMesa(BigDecimal monto, Integer puntos) {
+    public record NuevaMesa(BigDecimal monto, Integer puntos, Boolean flor) {
     }
 
     private final TrucoService trucoService;
@@ -55,7 +55,7 @@ public class MesaController {
         if (pedido == null || pedido.monto() == null || pedido.puntos() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Elegí el monto y a cuántos puntos.");
         }
-        return trucoService.crearMesa(usuario, pedido.monto(), pedido.puntos());
+        return trucoService.crearMesa(usuario, pedido.monto(), pedido.puntos(), Boolean.TRUE.equals(pedido.flor()));
     }
 
     @PostMapping("/{id}/unirse")
