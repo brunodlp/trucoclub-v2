@@ -1,6 +1,6 @@
 import { pesos } from "../plata";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Carta, Dorso } from "./Carta";
+import { Carta, Dorso, HuecoCarta } from "./Carta";
 import Marcador from "./Marcador";
 
 const SEGUNDOS_TURNO = 15;
@@ -448,10 +448,13 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
             {nubeDe(rival.nombre) && <Nube texto={nubeDe(rival.nombre).texto} lado="abajo" tipo={vista.tantosTipo} />}
             <Avatar nombre={rival.nombre} segundos={segundosDe(rival.nombre)} />
             <span className="text-sm font-semibold text-white/90 max-w-[110px] truncate">{rival.nombre ?? "Rival"}</span>
-            <div className="flex -space-x-3 ml-1">
+            {/* Ancho fijo de 3 cartas: cuando el rival tira, su avatar y su nombre no se corren */}
+            <div className="flex -space-x-3 ml-1 w-[calc(var(--carta-chica)*3-24px)]">
               {Array.from({ length: rival.cartasEnMano }, (_, i) => (
                 <Dorso key={i} tam="chica" className={["-rotate-6", "rotate-0", "rotate-6"][i]} />
               ))}
+              {/* Sin cartas igual guarda el lugar, para que la mesa no se mueva */}
+              {rival.cartasEnMano === 0 && <HuecoCarta tam="chica" />}
             </div>
           </div>
 
@@ -503,6 +506,8 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
               <span className="text-[11px] font-semibold text-white/80 max-w-[64px] truncate">{yo.nombre}</span>
             </div>
             <div className="flex justify-center -space-x-5 sm:-space-x-6 items-end">
+              {/* Sin cartas igual guarda el lugar, para que la mesa no se mueva al tirar la última */}
+              {yo.mano.length === 0 && <HuecoCarta tam="lg" />}
               {yo.mano.map((carta, i) => (
                 <Carta
                   key={carta.id}
