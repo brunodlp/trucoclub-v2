@@ -16,7 +16,7 @@ import java.util.Map;
  * Acá queda lo que se necesita antes de tener perfil de jugador (no pasan por AuthInterceptor):
  *
  *  GET  /api/auth/disponible?username=joaco&dni=30123456
- *       -> {disponible: true}  o  {disponible: false, motivo: "..."} (revisa el nombre y, si viene, el DNI)
+ *       -> {disponible: true}  o  {disponible: false, motivo: "...", campos: {username: "...", dni: "..."}}
  *  POST /api/auth/completar-perfil  {username}   (con el token de Supabase)
  *       -> crea el perfil de quien entró con Google y todavía no eligió nombre de usuario
  */
@@ -36,12 +36,24 @@ public class AuthController {
     public Map<String, Object> disponible(@RequestParam(required = false) String username,
                                           @RequestParam(required = false) String dni,
                                           @RequestParam(required = false) java.time.LocalDate nacimiento) {
-        String problema = usuarioService.problemaConNombre(username);
-        if (problema == null && dni != null) problema = usuarioService.problemaConDni(dni);
-        if (problema == null && nacimiento != null) problema = UsuarioService.problemaConNacimiento(nacimiento);
+        // Revisa todo junto y devuelve el problema de cada campo, para marcar todos los que estén mal
+        Map<String, String> campos = new java.util.LinkedHashMap<>();
+        String pNombre = usuarioService.problemaConNombre(username);
+        if (pNombre != null) campos.put("username", pNombre);
+        if (dni != null) {
+            String pDni = usuarioService.problemaConDni(dni);
+            if (pDni != null) campos.put("dni", pDni);
+        }
+        if (nacimiento != null) {
+            String pNac = UsuarioService.problemaConNacimiento(nacimiento);
+            if (pNac != null) campos.put("nacimiento", pNac);
+        }
         Map<String, Object> r = new HashMap<>();
-        r.put("disponible", problema == null);
-        if (problema != null) r.put("motivo", problema);
+        r.put("disponible", campos.isEmpty());
+        if (!campos.isEmpty()) {
+            r.put("motivo", campos.values().iterator().next()); // el primero (para versiones viejas de la app)
+            r.put("campos", campos);
+        }
         return r;
     }
 

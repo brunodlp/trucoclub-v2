@@ -6,6 +6,7 @@ import Navegacion, { Encabezado } from "./Navegacion";
 import { pesos, Aviso } from "./plata";
 import { HojaDeposito, HojaRetiro, HojaNombre, HojaDni } from "./HojasPlata";
 import Soporte from "./Soporte";
+import { TarjetaCuenta, HojaCuenta } from "./MiCuenta";
 import { useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
 
 /** Foto de perfil circular. Si no tiene foto, muestra la inicial. */
@@ -86,12 +87,14 @@ export default function Inicio() {
 
   const faltaDni = perfil && !perfil.dni;
   const faltaNacimiento = perfil && perfil.faltaNacimiento;
-  const faltanDatos = faltaDni || faltaNacimiento;
   const [despuesDelDni, setDespuesDelDni] = useState(null); // "deposito" | "retiro"
+  // La fecha de nacimiento se pide recién al depositar o retirar (el aviso de arriba es solo por el DNI)
+  const pideNacimiento = !!faltaNacimiento && !!despuesDelDni;
 
   const abrir = (cual) => {
-    // Sin DNI no se puede depositar ni retirar: primero lo carga y después sigue con lo que eligió
-    if (faltanDatos) {
+    // Sin DNI o sin fecha de nacimiento no se puede depositar ni retirar.
+    // Primero carga lo que falta y después sigue con lo que eligió.
+    if (faltaDni || faltaNacimiento) {
       setDespuesDelDni(cual);
       setHoja("dni");
       return;
@@ -149,7 +152,10 @@ export default function Inicio() {
         {/* Perfil y saldo */}
         <section className="rounded-3xl bg-gradient-to-br from-white/[.09] to-white/[.03] ring-1 ring-white/10 p-5 shadow-2xl shadow-black/40">
           <div className="flex items-center gap-3.5">
-            <FotoPerfil nombre={usuario} url={perfil?.fotoUrl} />
+            {/* Tocar la foto abre "Mi cuenta" */}
+            <button onClick={() => setHoja("cuenta")} aria-label="Mi cuenta" className="shrink-0 rounded-full active:scale-95 transition">
+              <FotoPerfil nombre={usuario} url={perfil?.fotoUrl} />
+            </button>
             <div className="min-w-0">
               <button
                 onClick={() => setHoja("nombre")}
@@ -174,7 +180,7 @@ export default function Inicio() {
           </p>
           {error && <p className="text-xs text-rose-300 mt-1">No se pudo cargar el saldo. ¿Está prendido el servidor?</p>}
 
-          {faltanDatos && (
+          {faltaDni && (
             <button
               onClick={() => setHoja("dni")}
               className="mt-4 w-full flex items-center gap-3 rounded-2xl bg-amber-300/10 ring-1 ring-amber-300/30 px-3.5 py-3 text-left"
@@ -185,7 +191,7 @@ export default function Inicio() {
                 <path d="M6.5 15.5c.6-1.2 1.5-1.8 2.5-1.8s1.9.6 2.5 1.8M14 10h4M14 13.5h3" />
               </svg>
               <span className="flex-1 text-sm">
-                <b className="text-amber-100">{faltaDni ? "Completá tus datos" : "Cargá tu fecha de nacimiento"}</b>
+                <b className="text-amber-100">Cargá tu DNI</b>
                 <span className="block text-xs text-white/55">Lo necesitás para depositar y retirar.</span>
               </span>
               <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0 text-white/40" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -214,6 +220,7 @@ export default function Inicio() {
 
         <BotonJugar onClick={() => navigate("/juego")} />
 
+        <TarjetaCuenta onAbrir={() => setHoja("cuenta")} />
         <Soporte />
       </main>
 
@@ -224,7 +231,7 @@ export default function Inicio() {
       {hoja === "dni" && (
         <HojaDni
           pideDni={!!faltaDni}
-          pideNacimiento={!!faltaNacimiento}
+          pideNacimiento={pideNacimiento}
           onCerrar={() => {
             setHoja(null);
             setDespuesDelDni(null);
@@ -232,12 +239,13 @@ export default function Inicio() {
           onListo={() => {
             const siguiente = despuesDelDni;
             setDespuesDelDni(null);
-            setPerfil((p) => (p ? { ...p, dni: p.dni || "ok", faltaNacimiento: false } : p)); // (el perfil se recarga igual)
+            const cargoNacimiento = pideNacimiento;
+            setPerfil((p) => (p ? { ...p, dni: p.dni || "ok", faltaNacimiento: cargoNacimiento ? false : p.faltaNacimiento } : p)); // (el perfil se recarga igual)
             cargarPerfil();
             if (siguiente) {
               setHoja(null);
               setTimeout(() => abrirSinDni(siguiente), 0);
-            } else listo("Datos guardados. Ya podés depositar y retirar.");
+            } else listo("Datos guardados.");
           }}
         />
       )}
@@ -249,6 +257,15 @@ export default function Inicio() {
             setUsuario(nuevo);
             listo("Listo, ahora sos " + nuevo);
           }}
+        />
+      )}
+      {hoja === "cuenta" && (
+        <HojaCuenta
+          perfil={perfil}
+          usuario={usuario}
+          onCerrar={() => setHoja(null)}
+          onCambiarNombre={() => setHoja("nombre")}
+          onCargarDni={() => setHoja("dni")}
         />
       )}
       <Aviso texto={aviso} />

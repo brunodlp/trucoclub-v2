@@ -2,19 +2,17 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL, cerrarSesion } from "../config";
 import { supabase } from "../supabase";
-import { Campo, BotonPrincipal, CampoNacimiento, esMayorDeEdad } from "./plata";
+import { Campo, BotonPrincipal, MAX_NOMBRE, normalizarNombre, problemaNombre } from "./plata";
 import { PantallaAcceso, Mensaje, cargarPerfil } from "./Acceso";
 
-const NOMBRE_VALIDO = /^[A-Za-z0-9_.]{3,20}$/;
-
 /**
- * Después de entrar con Google por primera vez: elegir el nombre de usuario.
- * El DNI se pide más adelante, la primera vez que deposita o retira.
+ * Después de entrar con Google por primera vez: elegir el nombre de usuario (nada más).
+ * El DNI se pide más adelante, la primera vez que deposita o retira; la fecha de nacimiento, al retirar.
  */
 export default function CompletarPerfil() {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
-  const [nacimiento, setNacimiento] = useState("");
+  const [errorNombre, setErrorNombre] = useState("");
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -29,11 +27,11 @@ export default function CompletarPerfil() {
 
   const guardar = async (e) => {
     e.preventDefault();
-    const nombre = username.trim();
-    if (!NOMBRE_VALIDO.test(nombre)) return setError("El nombre tiene que tener de 3 a 20 caracteres: letras, números, _ o punto.");
-    if (!nacimiento) return setError("Elegí tu fecha de nacimiento completa.");
-    if (!esMayorDeEdad(nacimiento)) return setError("Tenés que ser mayor de 18 años para jugar en TrucoClub.");
+    const nombre = normalizarNombre(username);
+    const problema = problemaNombre(nombre);
     setError("");
+    if (problema) return setErrorNombre(problema);
+    setErrorNombre("");
     setCargando(true);
     try {
       const { data } = await supabase.auth.getSession();
@@ -43,7 +41,7 @@ export default function CompletarPerfil() {
       const res = await fetch(`${API_URL}/api/auth/completar-perfil`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ username: nombre, fechaNacimiento: nacimiento }),
+        body: JSON.stringify({ username: nombre }),
       });
       if (!res.ok) {
         let mensaje = "No pudimos guardar tu nombre. Probá de nuevo.";
@@ -54,12 +52,14 @@ export default function CompletarPerfil() {
         }
         // si ya lo había elegido (otra pestaña), seguimos de largo
         if (res.status !== 409 || !mensaje.startsWith("Ya elegiste")) {
-          setError(mensaje);
+          // los problemas del nombre (ocupado, no permitido...) se marcan en el campo
+          if (res.status === 400 || mensaje.includes("nombre")) setErrorNombre(mensaje);
+          else setError(mensaje);
           return;
         }
       }
-      const problema = await cargarPerfil();
-      if (problema) setError(problema);
+      const problemaPerfil = await cargarPerfil();
+      if (problemaPerfil) setError(problemaPerfil);
       else navigate("/inicio", { replace: true });
     } catch {
       setError("No se pudo conectar con el servidor.");
@@ -83,19 +83,21 @@ export default function CompletarPerfil() {
         </button>
       }
     >
-      <form onSubmit={guardar} className="space-y-4">
+      <form onSubmit={guardar} noValidate className="space-y-4">
         <Campo
           etiqueta="Nombre de usuario"
-          ayuda="De 3 a 20 caracteres: letras, números, _ o punto. Lo ven los demás jugadores."
-          autoCapitalize="none"
+          ayuda="Es el nombre que ven los demás jugadores."
+          error={errorNombre}
+          autoComplete="nickname"
           autoCorrect="off"
-          maxLength={20}
-          placeholder="truquero123"
+          maxLength={MAX_NOMBRE + 4}
+          placeholder="Ej: Juan Pérez"
           value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          required
+          onChange={(e) => {
+            setUsername(e.target.value);
+            if (errorNombre) setErrorNombre("");
+          }}
         />
-        <CampoNacimiento onChange={setNacimiento} />
         <Mensaje texto={error} />
         <BotonPrincipal cargando={cargando} className="bg-amber-300 text-neutral-900 hover:bg-amber-200">
           Empezar a jugar

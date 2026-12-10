@@ -202,7 +202,6 @@ function TarjetaMesa({ m, onJugar }) {
         </div>
         <p className="text-xs text-white/50 mt-2 truncate">
           de <span className="text-white/80 font-semibold">{m.creador}</span>
-          <span className="text-emerald-300/90 tabular-nums"> · {Number(m.monto) === 0 ? "Para practicar" : `Premio ${pesos.format(m.premio)}`}</span>
         </p>
       </div>
       <button
@@ -210,6 +209,80 @@ function TarjetaMesa({ m, onJugar }) {
         className="shrink-0 h-11 px-6 rounded-full font-semibold bg-emerald-500 hover:bg-emerald-400 active:scale-95 transition"
       >
         Jugar
+      </button>
+    </li>
+  );
+}
+
+// Partidas en juego: cuántas se ven al principio y cuántas más suma cada "Ver más"
+const EN_JUEGO_INICIAL = 5;
+const EN_JUEGO_MAS = 10;
+
+/**
+ * Partida que ya está en juego: quiénes juegan, por cuánto y a cuánto. Tocando la tarjeta se despliega
+ * el tanteo (se actualiza junto con la lista, cada 2 segundos).
+ */
+function TarjetaEnJuego({ m }) {
+  const [verTanteo, setVerTanteo] = useState(false);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => setVerTanteo((v) => !v)}
+        aria-expanded={verTanteo}
+        className={`w-full text-left rounded-3xl ring-1 px-4 py-3 transition active:scale-[.99] ${
+          verTanteo ? "bg-white/[.06] ring-white/15" : "bg-white/[.03] ring-white/[.08] hover:bg-white/[.05]"
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 text-sm min-w-0">
+              <span className="font-semibold text-white/90 truncate">{m.jugador1}</span>
+              <span className="shrink-0 text-[11px] font-bold text-white/40">VS</span>
+              <span className="font-semibold text-white/90 truncate">{m.jugador2}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              <span className={`text-lg font-black tracking-tight tabular-nums mr-1 ${Number(m.monto) === 0 ? "text-emerald-300" : ""}`}>{textoMonto(m.monto)}</span>
+              <ChipPuntos puntos={m.puntos} />
+              {m.conFlor && <ChipFlor />}
+              {m.terminada && (
+                <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-white/10 text-white/60 text-[11px] font-bold">Terminó</span>
+              )}
+            </div>
+          </div>
+          {/* Ojito con una flechita que gira al abrir */}
+          <span
+            aria-label={verTanteo ? "Ocultar cómo va" : "Ver cómo va"}
+            className="shrink-0 inline-flex items-center justify-center gap-1 h-9 px-3 rounded-full bg-white/[.07] text-white/70"
+          >
+            <svg viewBox="0 0 24 24" className="w-5 h-5 block" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <svg
+              viewBox="0 0 24 24"
+              className={`w-4 h-4 block transition-transform duration-200 ${verTanteo ? "rotate-180" : ""}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
+        </div>
+        {verTanteo && (
+          <div className="anim-fundido mt-3 flex items-center justify-center gap-3 rounded-2xl bg-black/25 px-3 py-2.5">
+            <span className="min-w-0 flex-1 truncate text-right text-sm text-white/70">{m.jugador1}</span>
+            <span className="shrink-0 font-black text-2xl tabular-nums tracking-tight">
+              {m.puntos1}
+              <span className="text-white/25 mx-2">-</span>
+              {m.puntos2}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-sm text-white/70">{m.jugador2}</span>
+          </div>
+        )}
       </button>
     </li>
   );
@@ -311,7 +384,7 @@ export default function Juego() {
   // Se lee una sola vez: si en otra pestaña entra otra cuenta, esta pestaña sigue siendo la misma persona
   const [usuario] = useState(() => obtenerUsuario());
 
-  const [sala, setSala] = useState(null); // { mesas, esperando, jugando, saldo }
+  const [sala, setSala] = useState(null); // { mesas, enJuego, esperando, jugando, saldo }
   const [opciones, setOpciones] = useState(null); // { montos, comision }
   const [errorSala, setErrorSala] = useState("");
   const [creando, setCreando] = useState(false);
@@ -385,6 +458,10 @@ export default function Juego() {
     orden === "asc" ? Number(a.monto) - Number(b.monto) : Number(b.monto) - Number(a.monto)
   );
   const saldo = Number(sala?.saldo ?? 0);
+  // Partidas que ya arrancaron (la mía no: si estoy jugando ya estoy en la mesa).
+  // Se muestran de a poco: primero 5 y "Ver más" suma 10 más cada vez.
+  const enJuego = (sala?.enJuego ?? []).filter((m) => !m.mia);
+  const [verEnJuego, setVerEnJuego] = useState(EN_JUEGO_INICIAL);
 
   const cancelarMiMesa = async () => {
     if (!miMesa) return;
@@ -608,6 +685,29 @@ export default function Juego() {
               />
             ))}
           </ul>
+        )}
+
+        {/* EN JUEGO: las partidas que ya tienen sus dos jugadores */}
+        {enJuego.length > 0 && (
+          <section className="mt-8">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="w-2 h-2 rounded-full bg-rose-400" />
+              <p className="text-xs font-semibold text-white/50">Jugando ahora</p>
+            </div>
+            <ul className="space-y-2">
+              {enJuego.slice(0, verEnJuego).map((m) => (
+                <TarjetaEnJuego key={m.mesaId} m={m} />
+              ))}
+            </ul>
+            {enJuego.length > verEnJuego && (
+              <button
+                onClick={() => setVerEnJuego((n) => n + EN_JUEGO_MAS)}
+                className="mt-3 w-full h-11 rounded-full text-sm font-semibold bg-white/[.06] ring-1 ring-white/10 text-white/80 hover:bg-white/10 active:scale-[.98] transition"
+              >
+                Ver más partidas en juego
+              </button>
+            )}
+          </section>
         )}
       </main>
 

@@ -75,6 +75,7 @@ export const cerrarSesion = () => {
   localStorage.removeItem(CLAVE_ROL);
   localStorage.removeItem(CLAVE_INICIO);
   sessionStorage.removeItem("trucoMesa");
+  sessionStorage.removeItem("trucoRecuperando");
   supabase.auth.signOut().catch(() => {});
 };
 export const borrarUsuario = cerrarSesion;

@@ -99,6 +99,16 @@ class MovimientoServiceTest {
         mundo.usuarios.get("ana").setDni("30111222");
         mundo.usuarios.get("ana").setFechaNacimiento(null);
         assertThrows(ResponseStatusException.class, () -> movimientos.pedirDeposito("ana", pesos("5000")));
+        assertTrue(mundo.movimientos.isEmpty(), "no se creó ningún depósito");
+    }
+
+    @Test
+    @DisplayName("Sin fecha de nacimiento no se puede retirar (y no se descuenta nada)")
+    void retiroSinNacimiento() {
+        mundo.usuarios.get("ana").setSaldo(pesos("8000"));
+        mundo.usuarios.get("ana").setFechaNacimiento(null);
+        assertThrows(ResponseStatusException.class, () -> movimientos.pedirRetiro("ana", pesos("3000"), "ana.mp"));
+        igual("8000", mundo.saldo("ana"));
     }
 
     // ------------------------------------------------------------------ retiros

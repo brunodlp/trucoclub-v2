@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { API_URL, obtenerUsuario, cerrarSesion as salir, esAdmin, pedirConSesion } from "../config";
 import { LogoConNombre } from "./Logo";
 import Campana from "./Notificaciones";
+import { Hoja } from "./plata";
 
 // ------------------------------------------------------------------ íconos
 
@@ -126,6 +127,7 @@ export default function Navegacion() {
 export function Encabezado() {
   const navigate = useNavigate();
   const usuario = obtenerUsuario();
+  const [confirmar, setConfirmar] = useState(false); // cartel "¿Cerrar sesión?"
   const cerrarSesion = () => {
     salir();
     navigate("/");
@@ -137,11 +139,30 @@ export function Encabezado() {
         <span className="text-white/60 hidden min-[440px]:inline">
           Hola, <b className="text-white">{usuario}</b>
         </span>
-        <button onClick={cerrarSesion} className="h-11 px-2 text-white/60 hover:text-white">
+        <button onClick={() => setConfirmar(true)} className="h-11 px-2 text-white/60 hover:text-white">
           Cerrar sesión
         </button>
         <Campana />
       </div>
+      {confirmar && (
+        <Hoja titulo="¿Cerrar sesión?" onCerrar={() => setConfirmar(false)}>
+          <p className="text-sm text-white/60">Para volver a jugar vas a tener que entrar de nuevo con tu email y contraseña.</p>
+          <div className="grid grid-cols-2 gap-3 mt-6">
+            <button
+              onClick={() => setConfirmar(false)}
+              className="h-12 rounded-full font-semibold bg-white/10 hover:bg-white/15 active:scale-[.98] transition"
+            >
+              Cancelar
+            </button>
+            <button
+              onClick={cerrarSesion}
+              className="h-12 rounded-full font-semibold bg-rose-500 hover:bg-rose-400 active:scale-[.98] transition"
+            >
+              Cerrar sesión
+            </button>
+          </div>
+        </Hoja>
+      )}
     </header>
   );
 }

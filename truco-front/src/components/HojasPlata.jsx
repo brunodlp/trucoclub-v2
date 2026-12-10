@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { API_URL, pedirConSesion, leerError, guardarPerfil } from "../config";
-import { Hoja, Campo, Copiable, BotonPrincipal, pesos, leerMonto, limpiarDni, formatoDni, CampoNacimiento, esMayorDeEdad } from "./plata";
+import { Hoja, Campo, Copiable, BotonPrincipal, pesos, leerMonto, limpiarDni, formatoDni, CampoNacimiento, esMayorDeEdad, MAX_NOMBRE, normalizarNombre, problemaNombre } from "./plata";
 import { WHATSAPP_SOPORTE, linkSoporte } from "../config";
 import { mensajeSoporte } from "./Soporte";
 
@@ -333,18 +333,17 @@ export function HojaNombre({ actual, onCerrar, onListo }) {
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
 
-  const valido = /^[A-Za-z0-9_.]{3,20}$/.test(nombre.trim());
-
   const confirmar = async (e) => {
     e.preventDefault();
-    if (!valido) return setError("De 3 a 20 caracteres: letras, números, _ o punto.");
+    const problema = problemaNombre(nombre);
+    if (problema) return setError(problema);
     setError("");
     setCargando(true);
     try {
       const res = await pedirConSesion(`${API_URL}/api/usuarios/yo/nombre`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nombre: nombre.trim() }),
+        body: JSON.stringify({ nombre: normalizarNombre(nombre) }),
       });
       if (!res.ok) throw new Error(await leerError(res));
       const { username } = await res.json();
@@ -359,18 +358,20 @@ export function HojaNombre({ actual, onCerrar, onListo }) {
 
   return (
     <Hoja titulo="Cambiar nombre" onCerrar={onCerrar}>
-      <form onSubmit={confirmar} className="space-y-4">
+      <form onSubmit={confirmar} noValidate className="space-y-4">
         <Campo
           etiqueta="Nombre nuevo"
-          ayuda="De 3 a 20 caracteres: letras, números, _ o punto."
-          autoCapitalize="none"
+          ayuda={`Hasta ${MAX_NOMBRE} caracteres. Podés usar espacios.`}
+          error={error}
           autoCorrect="off"
-          maxLength={20}
+          maxLength={MAX_NOMBRE + 4}
+          placeholder="Ej: Juan Pérez"
           value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
-          required
+          onChange={(e) => {
+            setNombre(e.target.value);
+            if (error) setError("");
+          }}
         />
-        {error && <p className="text-sm text-rose-300">{error}</p>}
         <BotonPrincipal cargando={cargando} className="bg-white text-neutral-900 hover:bg-white/90">
           Guardar
         </BotonPrincipal>
@@ -387,6 +388,7 @@ export function HojaNombre({ actual, onCerrar, onListo }) {
 export function HojaDni({ pideDni = true, pideNacimiento = false, onCerrar, onListo }) {
   const [dni, setDni] = useState("");
   const [nacimiento, setNacimiento] = useState("");
+  const [errores, setErrores] = useState({});
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
 
@@ -402,10 +404,14 @@ export function HojaDni({ pideDni = true, pideNacimiento = false, onCerrar, onLi
   const confirmar = async (e) => {
     e.preventDefault();
     const limpio = limpiarDni(dni);
-    if (pideDni && !/^\d{7,8}$/.test(limpio)) return setError("El DNI tiene que tener 7 u 8 números.");
-    if (pideNacimiento && !nacimiento) return setError("Elegí tu fecha de nacimiento completa.");
-    if (pideNacimiento && !esMayorDeEdad(nacimiento)) return setError("Tenés que ser mayor de 18 años para jugar en TrucoClub.");
+    // Se revisan todos los campos juntos y se marcan los que estén mal
+    const encontrados = {};
+    if (pideNacimiento && !nacimiento) encontrados.nacimiento = "Elegí el día, el mes y el año.";
+    else if (pideNacimiento && !esMayorDeEdad(nacimiento)) encontrados.nacimiento = "Tenés que ser mayor de 18 años.";
+    if (pideDni && !/^\d{7,8}$/.test(limpio)) encontrados.dni = "Tiene que tener 7 u 8 números, sin puntos.";
+    setErrores(encontrados);
     setError("");
+    if (Object.keys(encontrados).length) return;
     setCargando(true);
     try {
       if (pideNacimiento) await mandar("nacimiento", { fechaNacimiento: nacimiento });
@@ -420,23 +426,36 @@ export function HojaDni({ pideDni = true, pideNacimiento = false, onCerrar, onLi
 
   return (
     <Hoja titulo={pideDni ? "Completá tus datos" : "Tu fecha de nacimiento"} onCerrar={onCerrar}>
-      <form onSubmit={confirmar} className="space-y-4">
+      <form onSubmit={confirmar} noValidate className="space-y-4">
         <p className="text-sm text-white/60">
-          {pideDni
-            ? "Los necesitamos para verificar que seas mayor de edad y que los depósitos y retiros sean de una cuenta a tu nombre."
-            : "Necesitamos confirmar que seas mayor de 18 años."}
+          {pideDni && pideNacimiento
+            ? "Para depositar o retirar necesitamos tu DNI y confirmar que tengas más de 18 años. Se piden una sola vez."
+            : pideDni
+              ? "Lo necesitamos para que los depósitos y retiros sean de una cuenta a tu nombre."
+              : "Para depositar o retirar tenemos que confirmar que tengas más de 18 años. Se pide una sola vez."}
         </p>
-        {pideNacimiento && <CampoNacimiento onChange={setNacimiento} />}
+        {pideNacimiento && (
+          <CampoNacimiento
+            error={errores.nacimiento}
+            onChange={(f) => {
+              setNacimiento(f);
+              if (errores.nacimiento) setErrores((e) => ({ ...e, nacimiento: undefined }));
+            }}
+          />
+        )}
         {pideDni && (
           <Campo
             etiqueta="DNI"
+            error={errores.dni}
             inputMode="numeric"
             autoComplete="off"
             maxLength={10}
-            placeholder="Solo números"
+            placeholder="Ej: 35123456"
             value={dni}
-            onChange={(e) => setDni(e.target.value)}
-            required
+            onChange={(e) => {
+              setDni(e.target.value);
+              if (errores.dni) setErrores((er) => ({ ...er, dni: undefined }));
+            }}
           />
         )}
         {error && <p className="text-sm text-rose-300">{error}</p>}

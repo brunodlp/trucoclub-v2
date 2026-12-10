@@ -60,8 +60,37 @@ public class TrucoService {
     public record MesaSala(String mesaId, String creador, BigDecimal monto, BigDecimal premio, int puntos, boolean mia, boolean conFlor) {
     }
 
-    /** La sala: mesas esperando rival, mi mesa (si estoy esperando), la partida en juego y mi saldo. */
-    public record Sala(List<MesaSala> mesas, String esperando, String jugando, BigDecimal saldo) {
+    /**
+     * Una partida que ya arrancó (dos jugadores en la mesa), como se ve en la sala: quiénes, cuánto, a cuánto y
+     * cómo va el tanteo (puntos1 / puntos2, de cada jugador). Los puntos salen de la memoria: no consultan la base.
+     */
+    public record MesaEnJuego(String mesaId, String jugador1, String jugador2, int puntos1, int puntos2,
+                              BigDecimal monto, BigDecimal premio, int puntos, boolean conFlor, boolean mia,
+                              boolean terminada) {
+    }
+
+    /** Hasta cuántas partidas en juego manda la sala (las de más plata primero; el front las muestra de a poco). */
+    private static final int MAX_EN_JUEGO = 100;
+
+    // Cuando una partida termina, la tarjeta de "Jugando ahora" no desaparece enseguida:
+    // - los primeros REVELAR_FINAL_MS sigue mostrando el último tanteo de antes del final, mientras los
+    //   jugadores ven la animación del último canto (así quien mira no se entera antes que ellos);
+    // - después muestra el resultado final como "terminada" hasta que los dos jugadores vuelven a la sala
+    //   (se nota porque piden la sala), o como mucho MOSTRAR_TERMINADA_MS si se quedan en la pantalla final.
+    private static final long REVELAR_FINAL_MS = 5000;
+    private static final long MOSTRAR_TERMINADA_MS = 8000;
+    /** Jugadores que ya volvieron a la sala después de que terminó su partida (mesaId -> nombres). */
+    private final Map<String, Set<String>> volvieronALaSala = new ConcurrentHashMap<>();
+    /** Cuándo terminó cada partida (lo anota despuesDeAccion). Se borra con la limpieza de la mesa. */
+    private final Map<String, Long> terminadaEn = new ConcurrentHashMap<>();
+    /** Último tanteo visto mientras se jugaba (lo actualiza la sala), para mostrarlo durante la animación final. */
+    private final Map<String, int[]> ultimoTanteo = new ConcurrentHashMap<>();
+
+    /**
+     * La sala: mesas esperando rival, partidas en juego, mi mesa (si estoy esperando), la partida en la que
+     * estoy jugando y mi saldo.
+     */
+    public record Sala(List<MesaSala> mesas, List<MesaEnJuego> enJuego, String esperando, String jugando, BigDecimal saldo) {
     }
 
     private final Map<String, Partida> partidasActivas = new ConcurrentHashMap<>();
@@ -96,6 +125,7 @@ public class TrucoService {
     /** Lo que ve la pantalla de Mesas. La consulta el front cada 2 segundos. */
     public Sala sala(String usuario) {
         List<MesaSala> mesas = new ArrayList<>();
+        List<MesaEnJuego> enJuego = new ArrayList<>();
         String esperando = null;
         String jugando = null;
         for (Map.Entry<String, Partida> e : partidasActivas.entrySet()) {
@@ -108,17 +138,47 @@ public class TrucoService {
                     boolean mia = a.creador().equals(usuario);
                     if (mia) esperando = e.getKey();
                     mesas.add(new MesaSala(e.getKey(), a.creador(), a.monto(), a.premio(), a.puntos(), mia, a.conFlor()));
-                } else if (estado != EstadoJuego.TERMINADO && asientoDe(p, usuario) != null) {
-                    jugando = e.getKey();
+                } else if (estado != EstadoJuego.TERMINADO) {
+                    boolean mia = asientoDe(p, usuario) != null;
+                    if (mia) jugando = e.getKey();
+                    if (a != null && p.getJugador1() != null && p.getJugador2() != null) {
+                        int p1 = p.getJugador1().getPuntos(), p2 = p.getJugador2().getPuntos();
+                        ultimoTanteo.put(e.getKey(), new int[]{p1, p2});
+                        enJuego.add(new MesaEnJuego(e.getKey(), p.getJugador1().getNombre(), p.getJugador2().getNombre(),
+                                p1, p2, a.monto(), a.premio(), a.puntos(), a.conFlor(), mia, false));
+                    }
+                } else if (a != null && p.getJugador1() != null && p.getJugador2() != null) {
+                    // Terminada hace poco: se sigue viendo hasta que los dos jugadores vuelven a la sala
+                    // (o como mucho REVELAR_FINAL_MS + MOSTRAR_TERMINADA_MS)
+                    boolean soyJugador = asientoDe(p, usuario) != null;
+                    Set<String> volvieron = volvieronALaSala.computeIfAbsent(e.getKey(), k -> ConcurrentHashMap.newKeySet());
+                    if (soyJugador) volvieron.add(usuario); // este jugador ya salió de la pantalla final
+                    boolean salieronLosDos = volvieron.contains(p.getJugador1().getNombre())
+                            && volvieron.contains(p.getJugador2().getNombre());
+                    Long fin = terminadaEn.get(e.getKey());
+                    long hace = fin == null ? Long.MAX_VALUE : System.currentTimeMillis() - fin;
+                    if (!salieronLosDos && hace <= REVELAR_FINAL_MS + MOSTRAR_TERMINADA_MS) {
+                        boolean revelada = hace >= REVELAR_FINAL_MS;
+                        int[] antes = ultimoTanteo.get(e.getKey());
+                        int p1 = revelada || antes == null ? p.getJugador1().getPuntos() : antes[0];
+                        int p2 = revelada || antes == null ? p.getJugador2().getPuntos() : antes[1];
+                        enJuego.add(new MesaEnJuego(e.getKey(), p.getJugador1().getNombre(), p.getJugador2().getNombre(),
+                                p1, p2, a.monto(), a.premio(), a.puntos(), a.conFlor(),
+                                soyJugador, revelada));
+                    }
                 }
             }
         }
         // primero la mía, después las más nuevas
         mesas.sort(Comparator.comparing(MesaSala::mia).reversed()
                 .thenComparing(m -> -apuestas.getOrDefault(m.mesaId(), new Apuesta(0L, null, null, 0, "", 0, false)).creadaEn()));
+        // en juego: las de más plata primero (las gratis al final)
+        enJuego.sort(Comparator.comparing(MesaEnJuego::monto, Comparator.nullsFirst(Comparator.naturalOrder())).reversed()
+                .thenComparing(MesaEnJuego::mesaId));
+        if (enJuego.size() > MAX_EN_JUEGO) enJuego = new ArrayList<>(enJuego.subList(0, MAX_EN_JUEGO));
         BigDecimal saldo = usuarioRepository.findByUsername(usuario)
                 .map(u -> u.getSaldo() == null ? BigDecimal.ZERO : u.getSaldo()).orElse(BigDecimal.ZERO);
-        return new Sala(mesas, esperando, jugando, saldo);
+        return new Sala(mesas, enJuego, esperando, jugando, saldo);
     }
 
     /**
@@ -390,6 +450,7 @@ public class TrucoService {
         if (partida.getEstadoActual() == EstadoJuego.ENTRE_MANOS) {
             programarSiguienteMano(mesaId, partida, partida.getNumeroRonda());
         } else if (partida.getEstadoActual() == EstadoJuego.TERMINADO) {
+            terminadaEn.putIfAbsent(mesaId, System.currentTimeMillis());
             pagarPremio(mesaId, partida);
             guardarHistorial(mesaId, partida);
             programarLimpieza(mesaId);
@@ -481,6 +542,9 @@ public class TrucoService {
             apuestas.remove(mesaId);
             premioPagado.remove(mesaId);
             historialGuardado.remove(mesaId);
+            terminadaEn.remove(mesaId);
+            ultimoTanteo.remove(mesaId);
+            volvieronALaSala.remove(mesaId);
         }, LIMPIAR_TERMINADA_MS, TimeUnit.MILLISECONDS);
     }
 

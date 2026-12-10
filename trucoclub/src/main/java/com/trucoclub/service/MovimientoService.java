@@ -88,7 +88,7 @@ public class MovimientoService {
         BigDecimal valor = validarMonto(monto, datosPagos.minimoDeposito());
         Usuario usuario = usuarioRepository.buscarParaActualizarSaldo(username) // bloquea: dos clics a la vez no crean dos
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "No existe el usuario"));
-        exigirDni(usuario);
+        exigirDatos(usuario);
         if (depositoActivo(username).movimiento() != null) {
             throw error(HttpStatus.CONFLICT, "Ya tenés un depósito en curso. Esperá a que se acredite o cancelalo.");
         }
@@ -140,7 +140,7 @@ public class MovimientoService {
         }
         Usuario usuario = usuarioRepository.buscarParaActualizarSaldo(username)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "No existe el usuario"));
-        exigirDni(usuario);
+        exigirDatos(usuario);
         // Máximo de retiros por día (cuentan los pendientes y los aprobados; los cancelados y rechazados no).
         // Se cuenta con la fila del usuario bloqueada, así dos pedidos a la vez no pasan los dos.
         long hoy = movimientoRepository.countByUsuarioUsernameAndTipoAndEstadoInAndCreadoGreaterThanEqual(username,
@@ -269,8 +269,11 @@ public class MovimientoService {
         return monto.setScale(2);
     }
 
-    /** Sin DNI no se puede verificar al titular de la transferencia. */
-    private static void exigirDni(Usuario u) {
+    /**
+     * Para depositar o retirar hace falta el DNI (verificar al titular de la transferencia) y la fecha de
+     * nacimiento (+18). No se piden en el registro, así es más corto: se piden la primera vez que mueve plata.
+     */
+    private static void exigirDatos(Usuario u) {
         if (u.getDni() == null || u.getDni().isBlank()) {
             throw error(HttpStatus.CONFLICT, "Cargá tu DNI antes de depositar o retirar.");
         }

@@ -69,18 +69,25 @@ export function traducirError(error) {
   const m = (error?.message ?? String(error ?? "")).toLowerCase();
   if (m.includes("invalid login credentials")) return "Email o contraseña incorrectos.";
   if (m.includes("email not confirmed")) return "Todavía no confirmaste tu email. Revisá tu correo (y el spam).";
-  if (m.includes("user already registered")) return "Ya existe una cuenta con ese email.";
-  if (m.includes("password should be at least")) return "La contraseña tiene que tener al menos 6 caracteres.";
+  if (m.includes("user already registered")) return "Ya hay una cuenta con ese email. Probá iniciar sesión.";
+  if (m.includes("password should be at least")) return "Tiene que tener al menos 6 caracteres.";
   if (m.includes("nombre_ocupado")) return "Ese nombre ya lo usa otro jugador.";
-  if (m.includes("nombre_invalido")) return "El nombre tiene que tener de 3 a 20 caracteres: letras, números, _ o punto.";
+  if (m.includes("nombre_invalido")) return "Tiene que tener entre 3 y 16 caracteres: letras, números y espacios.";
   if (m.includes("nombre_ofensivo")) return "Ese nombre no está permitido. Elegí otro.";
   if (m.includes("menor_de_edad")) return "Tenés que ser mayor de 18 años para jugar en TrucoClub.";
-  if (m.includes("edad_invalida")) return "Elegí tu fecha de nacimiento.";
+  if (m.includes("edad_invalida")) return "Esa fecha de nacimiento no es válida.";
   if (m.includes("dni_ocupado")) return "Ya hay una cuenta con ese DNI.";
-  if (m.includes("dni_invalido")) return "El DNI tiene que tener 7 u 8 números.";
+  if (m.includes("dni_invalido")) return "Tiene que tener 7 u 8 números.";
   if (m.includes("database error saving new user")) return "No pudimos crear la cuenta. Probá con otro nombre de usuario.";
+  if (m.includes("for security purposes")) {
+    const seg = m.match(/(\d+) second/)?.[1];
+    return seg ? `Esperá ${seg} segundos y probá de nuevo.` : "Esperá un momento y probá de nuevo.";
+  }
+  if (m.includes("email rate limit")) return "Se mandaron muchos emails. Probá de nuevo en un rato.";
+  if (m.includes("should be different from the old")) return "Tiene que ser distinta a la que tenías.";
+  if (m.includes("auth session missing")) return "El link venció. Pedí uno nuevo.";
   if (m.includes("rate limit") || m.includes("too many")) return "Demasiados intentos. Esperá un momento y probá de nuevo.";
-  if (m.includes("invalid email") || m.includes("unable to validate email")) return "Ese email no es válido.";
+  if (m.includes("invalid email") || m.includes("unable to validate email")) return "Revisá el email, parece que está mal escrito.";
   if (m.includes("failed to fetch") || m.includes("network")) return "No se pudo conectar. Revisá tu internet.";
   return "Algo salió mal. Probá de nuevo.";
 }

@@ -84,17 +84,45 @@ export function Hoja({ titulo, onCerrar, children }) {
   );
 }
 
-export function Campo({ etiqueta, ayuda, ...props }) {
+/** Campo de texto. Si tiene `error`, se marca en rojo y el error reemplaza a la ayuda. */
+export function Campo({ etiqueta, ayuda, error, ...props }) {
   return (
     <label className="block">
-      <span className="block text-xs font-semibold text-white/60 mb-1.5">{etiqueta}</span>
+      <span className={`block text-xs font-semibold mb-1.5 ${error ? "text-rose-300" : "text-white/60"}`}>{etiqueta}</span>
       <input
         {...props}
-        className="w-full h-12 rounded-2xl bg-white/[.06] ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70 outline-none px-4 text-base placeholder:text-white/50"
+        aria-invalid={error ? true : undefined}
+        className={`w-full h-12 rounded-2xl bg-white/[.06] outline-none px-4 text-base placeholder:text-white/40 ${
+          error ? "ring-2 ring-rose-400/80 focus:ring-rose-400" : "ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70"
+        }`}
       />
-      {ayuda && <span className="block text-[11px] text-white/60 mt-1.5">{ayuda}</span>}
+      {error ? (
+        <span className="block text-xs text-rose-300 mt-1.5">{error}</span>
+      ) : (
+        ayuda && <span className="block text-[11px] text-white/60 mt-1.5">{ayuda}</span>
+      )}
     </label>
   );
+}
+
+// ------------------------------------------------------------------ nombre de usuario
+// Misma regla que el backend (UsuarioService) y la base (trigger crear_perfil_de_usuario).
+export const MIN_NOMBRE = 3;
+export const MAX_NOMBRE = 16;
+const NOMBRE_VALIDO = /^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_.]+( [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_.]+)*$/;
+
+/** Saca los espacios de las puntas y deja uno solo entre palabras ("  Juan   Pérez " -> "Juan Pérez"). */
+export function normalizarNombre(nombre) {
+  return (nombre ?? "").replace(/\s+/g, " ").trim();
+}
+
+/** null si el nombre sirve, o el motivo por el que no (sin mirar si ya lo usa otro). */
+export function problemaNombre(nombre) {
+  const n = normalizarNombre(nombre);
+  if (!n) return "Elegí un nombre.";
+  if (n.length < MIN_NOMBRE || n.length > MAX_NOMBRE) return `Tiene que tener entre ${MIN_NOMBRE} y ${MAX_NOMBRE} caracteres.`;
+  if (!NOMBRE_VALIDO.test(n)) return "Usá solo letras, números y espacios.";
+  return null;
 }
 
 // ------------------------------------------------------------------ saldo oculto
@@ -176,17 +204,18 @@ export function esMayorDeEdad(fecha) {
 }
 
 /** Fecha de nacimiento con tres desplegables (día, mes, año): más cómodo en el celu que un calendario. */
-export function CampoNacimiento({ onChange }) {
+export function CampoNacimiento({ onChange, error, ayuda = "Tenés que ser mayor de 18 años." }) {
   const [dia, setDia] = useState("");
   const [mes, setMes] = useState("");
   const [anio, setAnio] = useState("");
   const anioActual = new Date().getFullYear();
   const cambiar = (d, m, a) => onChange(armarFecha(d, m, a));
-  const clase =
-    "h-12 rounded-2xl bg-white/[.06] ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70 outline-none px-3 text-base [color-scheme:dark]";
+  const clase = `h-12 rounded-2xl bg-white/[.06] outline-none px-3 text-base [color-scheme:dark] ${
+    error ? "ring-2 ring-rose-400/80 focus:ring-rose-400" : "ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70"
+  }`;
   return (
     <div>
-      <span className="block text-xs font-semibold text-white/60 mb-1.5">Fecha de nacimiento</span>
+      <span className={`block text-xs font-semibold mb-1.5 ${error ? "text-rose-300" : "text-white/60"}`}>Fecha de nacimiento</span>
       <div className="grid grid-cols-[1fr_1.6fr_1.2fr] gap-2">
         <select aria-label="Día" className={clase} value={dia} onChange={(e) => { setDia(e.target.value); cambiar(e.target.value, mes, anio); }} required>
           <option value="">Día</option>
@@ -201,7 +230,11 @@ export function CampoNacimiento({ onChange }) {
           {Array.from({ length: 100 }, (_, i) => anioActual - 18 - i).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </div>
-      <span className="block text-[11px] text-white/60 mt-1.5">Tenés que ser mayor de 18 años.</span>
+      {error ? (
+        <span className="block text-xs text-rose-300 mt-1.5">{error}</span>
+      ) : (
+        ayuda && <span className="block text-[11px] text-white/60 mt-1.5">{ayuda}</span>
+      )}
     </div>
   );
 }

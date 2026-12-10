@@ -78,7 +78,9 @@ public class UsuarioController {
                         u.getPartidasGanadas() == null ? 0 : u.getPartidasGanadas(),
                         u.getRol().name(),
                         u.getDni(),
-                        u.getFechaNacimiento() == null))
+                        u.getFechaNacimiento() == null,
+                        u.getFechaNacimiento(),
+                        u.getFechaRegistro() == null ? null : u.getFechaRegistro().toLocalDate()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el usuario " + usuario));
     }
 }

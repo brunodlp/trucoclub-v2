@@ -20,9 +20,29 @@ import java.util.regex.Pattern;
 @Service
 public class UsuarioService {
 
-    /** Nombres de usuario: de 3 a 20 letras, números, guion bajo o punto (la base exige lo mismo). */
-    private static final Pattern NOMBRE_VALIDO = Pattern.compile("[A-Za-z0-9_.]{3,20}");
-    public static final String REGLA_NOMBRE = "El nombre tiene que tener de 3 a 20 caracteres: letras, números, _ o punto.";
+    /**
+     * Nombres de usuario: de 3 a 16 caracteres. Letras (con tildes y ñ), números, espacios, guion bajo o punto.
+     * Los espacios van de a uno y nunca al principio ni al final (se acomodan solos con normalizarNombre).
+     * La base exige lo mismo en el registro (trigger crear_perfil_de_usuario).
+     */
+    public static final int MIN_NOMBRE = 3;
+    public static final int MAX_NOMBRE = 16;
+    private static final Pattern NOMBRE_VALIDO = Pattern.compile("[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_.]+( [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_.]+)*");
+    public static final String REGLA_LARGO = "Tiene que tener entre " + MIN_NOMBRE + " y " + MAX_NOMBRE + " caracteres.";
+    public static final String REGLA_NOMBRE = "Usá solo letras, números y espacios.";
+
+    /** Saca los espacios de las puntas y deja uno solo entre palabras ("  Juan   Pérez " -> "Juan Pérez"). */
+    public static String normalizarNombre(String nombre) {
+        return nombre == null ? "" : nombre.trim().replaceAll("\\s+", " ");
+    }
+
+    /** null si el formato del nombre sirve (sin mirar si está ocupado), o el motivo por el que no. */
+    public static String problemaConFormato(String nombre) {
+        String n = normalizarNombre(nombre);
+        if (n.length() < MIN_NOMBRE || n.length() > MAX_NOMBRE) return REGLA_LARGO;
+        if (!NOMBRE_VALIDO.matcher(n).matches()) return REGLA_NOMBRE;
+        return null;
+    }
 
     private final UsuarioRepository usuarioRepository;
     private final MesaApuestaRepository mesaRepository;
@@ -34,14 +54,15 @@ public class UsuarioService {
 
     /** El usuario tal como está guardado (con sus mayúsculas reales). */
     public Optional<Usuario> buscar(String username) {
-        return username == null ? Optional.empty() : usuarioRepository.findByUsername(username.trim());
+        return username == null ? Optional.empty() : usuarioRepository.findByUsername(normalizarNombre(username));
     }
 
     /** Para el registro: null si el nombre se puede usar, o el motivo por el que no. */
     @Transactional(readOnly = true)
     public String problemaConNombre(String nombre) {
-        String n = nombre == null ? "" : nombre.trim();
-        if (!NOMBRE_VALIDO.matcher(n).matches()) return REGLA_NOMBRE;
+        String n = normalizarNombre(nombre);
+        String formato = problemaConFormato(n);
+        if (formato != null) return formato;
         if (esOfensivo(n)) return NOMBRE_NO_PERMITIDO;
         if (usuarioRepository.existsByUsernameIgnoreCase(n)) return "Ese nombre ya lo usa otro jugador.";
         return null;
@@ -85,7 +106,8 @@ public class UsuarioService {
 
     /**
      * Crea el perfil de TrucoClub de alguien que entró con Google (u otro proveedor) y acaba de elegir
-     * su nombre de usuario. El DNI se le pide después, la primera vez que deposita o retira.
+     * su nombre de usuario. El DNI se le pide después, la primera vez que deposita o retira, y la fecha
+     * de nacimiento también (si la manda igual, se valida).
      */
     @Transactional
     public Usuario crearPerfil(java.util.UUID authId, String email, String nombre, java.time.LocalDate nacimiento) {
@@ -94,7 +116,7 @@ public class UsuarioService {
         }
         String problema = problemaConNombre(nombre);
         if (problema != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, problema);
-        String problemaEdad = problemaConNacimiento(nacimiento);
+        String problemaEdad = nacimiento == null ? null : problemaConNacimiento(nacimiento);
         if (problemaEdad != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, problemaEdad);
         if (email == null || email.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tu cuenta no tiene email. Probá registrarte con email y contraseña.");
@@ -104,7 +126,7 @@ public class UsuarioService {
         }
         Usuario u = new Usuario();
         u.setAuthId(authId);
-        u.setUsername(nombre.trim());
+        u.setUsername(normalizarNombre(nombre));
         u.setEmail(email);
         u.setFechaNacimiento(nacimiento);
         u.setFechaRegistro(com.trucoclub.entity.Movimiento.ahora());
@@ -151,10 +173,9 @@ public class UsuarioService {
      */
     @Transactional
     public Usuario cambiarNombre(String actual, String nuevo) {
-        String nombre = nuevo == null ? "" : nuevo.trim();
-        if (!NOMBRE_VALIDO.matcher(nombre).matches()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, REGLA_NOMBRE);
-        }
+        String nombre = normalizarNombre(nuevo);
+        String formato = problemaConFormato(nombre);
+        if (formato != null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, formato);
         if (esOfensivo(nombre)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, NOMBRE_NO_PERMITIDO);
         Usuario usuario = usuarioRepository.buscarParaActualizarSaldo(actual)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe el usuario"));

@@ -119,7 +119,7 @@ revoke all on schema trucoclub from anon, authenticated;
 
 -- ---------------------------------------------------------------------
 -- Supabase Auth -> perfil de TrucoClub
--- Al registrarse (supabase.auth.signUp con options.data.username y options.data.dni)
+-- Al registrarse (supabase.auth.signUp con options.data.username, options.data.dni y opcional fecha_nacimiento)
 -- se crea solo el perfil. Si el nombre o el DNI son inválidos o ya existen, el registro falla.
 -- Con Google no viene nombre ni DNI: la cuenta se crea igual y el perfil lo crea el backend
 -- cuando el jugador elige su nombre (POST /api/auth/completar-perfil). El DNI se pide al depositar/retirar.
@@ -129,18 +129,27 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $function$
 declare
-    nombre text := trim(coalesce(new.raw_user_meta_data ->> 'username', ''));
+    -- Sin espacios en las puntas y de a uno entre palabras ("  Juan   Pérez " -> "Juan Pérez")
+    nombre text := regexp_replace(trim(coalesce(new.raw_user_meta_data ->> 'username', '')), '\s+', ' ', 'g');
     documento text := regexp_replace(coalesce(new.raw_user_meta_data ->> 'dni', ''), '[^0-9]', '', 'g');
+    nacimiento_txt text := coalesce(new.raw_user_meta_data ->> 'fecha_nacimiento', '');
+    nacimiento date := null;
     proveedor text := coalesce(new.raw_app_meta_data ->> 'provider', 'email');
 begin
+    -- Google (u otro proveedor externo): el perfil se completa después en la app
     if proveedor <> 'email' and nombre = '' then
         return new;
     end if;
 
-    if nombre !~ '^[A-Za-z0-9_.]{3,20}$' then
-        raise exception 'NOMBRE_INVALIDO: el nombre tiene que tener de 3 a 20 caracteres (letras, números, _ o punto)';
+    -- Nombre: de 3 a 16 caracteres; letras (con tildes y ñ), números, espacios, _ o punto
+    if char_length(nombre) < 3 or char_length(nombre) > 16
+       or nombre !~ '^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_.]+( [A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_.]+)*$' then
+        raise exception 'NOMBRE_INVALIDO: el nombre tiene que tener de 3 a 16 caracteres (letras, números y espacios)';
+    end if;
+    if trucoclub.nombre_ofensivo(nombre) then
+        raise exception 'NOMBRE_OFENSIVO: ese nombre no está permitido';
     end if;
     if exists (select 1 from trucoclub.usuarios u where lower(u.username) = lower(nombre)) then
         raise exception 'NOMBRE_OCUPADO: ese nombre ya lo usa otro jugador';
@@ -151,13 +160,24 @@ begin
     if exists (select 1 from trucoclub.usuarios u where u.dni = documento) then
         raise exception 'DNI_OCUPADO: ya hay una cuenta con ese DNI';
     end if;
+    -- La fecha de nacimiento es opcional al registrarse (se pide al depositar o retirar). Si viene, se valida.
+    if nacimiento_txt <> '' then
+        if nacimiento_txt !~ '^\d{4}-\d{2}-\d{2}$' then
+            raise exception 'EDAD_INVALIDA: la fecha de nacimiento no es válida';
+        end if;
+        nacimiento := nacimiento_txt::date;
+        if nacimiento > (current_date - interval '18 years')::date or nacimiento < date '1900-01-01' then
+            raise exception 'MENOR_DE_EDAD: tenés que ser mayor de 18 años';
+        end if;
+    end if;
+
     insert into trucoclub.usuarios
-        (auth_id, username, email, dni, fecha_registro, partidas_ganadas, saldo, rol, bloqueado)
+        (auth_id, username, email, dni, fecha_nacimiento, fecha_registro, partidas_ganadas, saldo, rol, bloqueado)
     values
-        (new.id, nombre, new.email, documento, (now() at time zone 'America/Argentina/Buenos_Aires'), 0, 0, 'JUGADOR', false);
+        (new.id, nombre, new.email, documento, nacimiento, (now() at time zone 'America/Argentina/Buenos_Aires'), 0, 0, 'JUGADOR', false);
     return new;
 end;
-$$;
+$function$;
 
 drop trigger if exists al_registrarse_crear_perfil on auth.users;
 create trigger al_registrarse_crear_perfil
@@ -236,5 +256,79 @@ language sql stable set search_path to '' as $$
        or (p.entera and p.palabra = any (regexp_split_to_array(trim(n.separado), ' ')))
   )
 $$;
--- El trigger crear_perfil_de_usuario ahora también rechaza NOMBRE_OFENSIVO y MENOR_DE_EDAD
--- y guarda fecha_nacimiento (viene en los datos del registro como "fecha_nacimiento").
+-- El trigger crear_perfil_de_usuario (arriba) también rechaza NOMBRE_OFENSIVO y MENOR_DE_EDAD.
+-- La fecha de nacimiento es opcional al registrarse: se pide la primera vez que el jugador deposita o retira.
+
+-- ===================== Corregir el email de un registro sin confirmar =====================
+-- Corregir el email de una cuenta recién creada que todavía no se confirmó (ej: se escribió mal el email).
+-- La llama la pantalla "Revisá tu email" del registro. Pide la contraseña que se acaba de elegir, así nadie
+-- puede cambiarle el email a la cuenta de otro. Límites anti-troleo: solo cuentas sin confirmar creadas hace
+-- menos de 24 h, hasta 3 cambios por cuenta y hasta 5 contraseñas mal (después se bloquea el cambio).
+-- Devuelve: OK | CLAVE_INCORRECTA | YA_CONFIRMADA | VENCIDA | DEMASIADOS_CAMBIOS | BLOQUEADA | EMAIL_INVALIDO | EMAIL_OCUPADO
+create or replace function public.corregir_email_registro(email_anterior text, clave text, email_nuevo text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    u auth.users%rowtype;
+    viejo text := lower(trim(coalesce(email_anterior, '')));
+    nuevo text := lower(trim(coalesce(email_nuevo, '')));
+    cambios int;
+    fallos int;
+begin
+    if nuevo !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' or char_length(nuevo) > 254 then
+        return 'EMAIL_INVALIDO';
+    end if;
+
+    select * into u from auth.users where lower(email) = viejo for update;
+    if not found then
+        perform pg_sleep(1);
+        return 'CLAVE_INCORRECTA'; -- mismo mensaje que con contraseña mal: no revela qué emails existen
+    end if;
+
+    fallos := coalesce((u.raw_app_meta_data ->> 'fallos_cambio_email')::int, 0);
+    cambios := coalesce((u.raw_app_meta_data ->> 'cambios_email')::int, 0);
+    if fallos >= 5 then
+        return 'BLOQUEADA';
+    end if;
+    if u.encrypted_password is null or extensions.crypt(coalesce(clave, ''), u.encrypted_password) <> u.encrypted_password then
+        update auth.users
+           set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || jsonb_build_object('fallos_cambio_email', fallos + 1)
+         where id = u.id;
+        perform pg_sleep(1);
+        return 'CLAVE_INCORRECTA';
+    end if;
+    if u.email_confirmed_at is not null then
+        return 'YA_CONFIRMADA';
+    end if;
+    if u.created_at < now() - interval '24 hours' then
+        return 'VENCIDA';
+    end if;
+    if cambios >= 3 then
+        return 'DEMASIADOS_CAMBIOS';
+    end if;
+    if nuevo = viejo then
+        return 'OK';
+    end if;
+    if exists (select 1 from auth.users x where lower(x.email) = nuevo and x.id <> u.id) then
+        return 'EMAIL_OCUPADO';
+    end if;
+
+    update auth.users
+       set email = nuevo,
+           raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || jsonb_build_object('cambios_email', cambios + 1),
+           updated_at = now()
+     where id = u.id;
+    update auth.identities
+       set identity_data = jsonb_set(identity_data, '{email}', to_jsonb(nuevo)),
+           updated_at = now()
+     where user_id = u.id and provider = 'email';
+    -- el email del perfil de TrucoClub se actualiza solo (trigger al_cambiar_email)
+    return 'OK';
+end;
+$$;
+
+revoke all on function public.corregir_email_registro(text, text, text) from public;
+grant execute on function public.corregir_email_registro(text, text, text) to anon, authenticated;
