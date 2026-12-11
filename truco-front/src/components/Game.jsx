@@ -8,6 +8,7 @@ import Navegacion, { Encabezado } from "./Navegacion";
 import PreferenciaMovimiento from "./PreferenciaMovimiento";
 import { pesos, Hoja, BotonPrincipal, Aviso, useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
 import { cadaTanto } from "../cadaTanto";
+import { marcarQueJugo } from "../anclarInicio";
 
 
 async function pedir(url, opciones) {
@@ -577,6 +578,11 @@ export default function Juego() {
       frenar();
     };
   }, [mesa, terminado]);
+
+  // Terminó una partida: desde ahora el inicio puede recordarle que agregue TrucoClub a la pantalla del celu
+  useEffect(() => {
+    if (terminado) marcarQueJugo();
+  }, [terminado]);
 
   // Cada acción lleva la versión de la mesa que se estaba viendo: si el servidor ya avanzó, la descarta.
   const enviar = (destino, cuerpo) => {

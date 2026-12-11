@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { API_URL, obtenerUsuario, cerrarSesion as salir, esAdmin, pedirConSesion } from "../config";
+import { API_URL, obtenerUsuario, cerrarSesion as salir, esAdmin, pedirConSesion, WHATSAPP_SOPORTE, linkSoporte } from "../config";
 import { LogoConNombre } from "./Logo";
 import Campana from "./Notificaciones";
 import { Hoja } from "./plata";
+import { IconoPersona, pedirAbrirCuenta } from "./MiCuenta";
+import { IconoChat, mensajeSoporte } from "./Soporte";
+import { IconoCelu, HojaPasos } from "./AgregarAlInicio";
+import { sePuedeAgregar, hayAgregadoDirecto, agregarDirecto } from "../anclarInicio";
 import { cadaTanto } from "../cadaTanto";
 
 // ------------------------------------------------------------------ íconos
@@ -124,11 +128,44 @@ export default function Navegacion() {
   );
 }
 
-/** Encabezado de las pantallas de afuera del juego: logo, saludo, notificaciones y cerrar sesión. */
+/** Una opción del menú de cuenta: ícono, título, detalle y flechita. */
+function OpcionMenu({ Icono, titulo, detalle, color = "text-white/80 bg-white/[.07]", peligro, ...props }) {
+  const Tag = props.href ? "a" : "button";
+  return (
+    <Tag
+      {...props}
+      className="w-full flex items-center gap-3.5 py-3 text-left rounded-2xl -mx-2 px-2 hover:bg-white/[.05] active:bg-white/[.08] transition"
+    >
+      <span className={`w-11 h-11 shrink-0 rounded-2xl grid place-items-center ${color}`}>
+        <Icono className="w-6 h-6" />
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className={`block font-semibold leading-tight ${peligro ? "text-rose-300" : ""}`}>{titulo}</span>
+        {detalle && <span className="block text-xs text-white/55 mt-0.5">{detalle}</span>}
+      </span>
+      {!peligro && (
+        <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 text-white/35" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      )}
+    </Tag>
+  );
+}
+
+const IconoSalir = ({ className }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" />
+    <path d="M10 16l-4-4 4-4M6 12h10" />
+  </svg>
+);
+
+/** Encabezado de las pantallas de afuera del juego: logo, notificaciones y el menú de cuenta (tu inicial). */
 export function Encabezado() {
   const navigate = useNavigate();
   const usuario = obtenerUsuario();
+  const [menu, setMenu] = useState(false); // menú de cuenta
   const [confirmar, setConfirmar] = useState(false); // cartel "¿Cerrar sesión?"
+  const [pasosInicio, setPasosInicio] = useState(false); // cómo agregar TrucoClub al inicio del celu
   const cerrarSesion = () => {
     salir();
     navigate("/");
@@ -137,14 +174,74 @@ export function Encabezado() {
     <header className="flex items-center justify-between px-4 sm:px-6 pt-[max(env(safe-area-inset-top),16px)] pb-3">
       <LogoConNombre />
       <div className="flex items-center gap-1 text-sm">
-        <span className="text-white/60 hidden min-[440px]:inline">
-          Hola, <b className="text-white">{usuario}</b>
-        </span>
-        <button onClick={() => setConfirmar(true)} className="h-11 px-2 text-white/60 hover:text-white">
-          Cerrar sesión
-        </button>
         <Campana />
+        <button
+          onClick={() => setMenu(true)}
+          aria-label="Tu cuenta"
+          className="w-11 h-11 grid place-items-center rounded-full active:scale-95 transition"
+        >
+          <span className="w-8 h-8 rounded-full p-[1.5px] bg-gradient-to-br from-amber-200 via-amber-400 to-emerald-500">
+            <span className="w-full h-full rounded-full bg-neutral-900 grid place-items-center text-sm font-extrabold uppercase text-amber-200">
+              {usuario?.[0] ?? "?"}
+            </span>
+          </span>
+        </button>
       </div>
+
+      {menu && (
+        <Hoja titulo={usuario ?? "Tu cuenta"} onCerrar={() => setMenu(false)}>
+          <div className="-mt-1">
+            <OpcionMenu
+              Icono={IconoPersona}
+              titulo="Mi cuenta"
+              detalle="Tu email, tu DNI y tus datos"
+              color="bg-sky-400/15 text-sky-300"
+              onClick={() => {
+                setMenu(false);
+                pedirAbrirCuenta();
+                navigate("/inicio");
+              }}
+            />
+            {WHATSAPP_SOPORTE && (
+              <OpcionMenu
+                Icono={IconoChat}
+                titulo="Ayuda por WhatsApp"
+                detalle="Depósitos, retiros o cualquier duda"
+                color="bg-emerald-500/15 text-emerald-300"
+                href={linkSoporte(mensajeSoporte())}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            )}
+            {sePuedeAgregar() && (
+              <OpcionMenu
+                Icono={IconoCelu}
+                titulo="Agregar a tu inicio"
+                detalle="Un ícono en tu celu para entrar directo"
+                color="bg-amber-300/15 text-amber-300"
+                onClick={() => {
+                  setMenu(false);
+                  // Chrome de Android lo hace con un toque; si no, mostramos los pasos
+                  if (hayAgregadoDirecto()) agregarDirecto();
+                  else setPasosInicio(true);
+                }}
+              />
+            )}
+            <div className="my-2 h-px bg-white/[.08]" />
+            <OpcionMenu
+              Icono={IconoSalir}
+              titulo="Cerrar sesión"
+              color="bg-rose-500/10 text-rose-300"
+              peligro
+              onClick={() => {
+                setMenu(false);
+                setConfirmar(true);
+              }}
+            />
+          </div>
+        </Hoja>
+      )}
+      {pasosInicio && <HojaPasos onCerrar={() => setPasosInicio(false)} />}
       {confirmar && (
         <Hoja titulo="¿Cerrar sesión?" onCerrar={() => setConfirmar(false)}>
           <p className="text-sm text-white/60">Para volver a jugar vas a tener que entrar de nuevo con tu email y contraseña.</p>

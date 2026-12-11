@@ -8,6 +8,7 @@ import Movimientos from "./components/Movimientos";
 import Premios from "./components/Premios";
 import CompletarPerfil from "./components/CompletarPerfil";
 import PantallaError from "./components/PantallaError";
+import Reglamento from "./components/Reglamento";
 import { RecuperarContrasena, NuevaContrasena, EscucharRecuperacion } from "./components/EmailCuenta";
 
 // El panel de Admin se baja solo cuando un admin entra (los jugadores no cargan ese código).
@@ -58,6 +59,7 @@ function App() {
           <Route path="/premios" element={<Premios />} /> {/* Ranking y Objetivos */}
           <Route path="/ranking" element={<Navigate to="/premios" replace />} />
           <Route path="/movimientos" element={<Movimientos />} />
+          <Route path="/reglamento" element={<Reglamento />} /> {/* "¿Cómo se juega?" (se ve sin sesión también) */}
           {/* solo admins (el servidor lo chequea) */}
           <Route
             path="/admin"

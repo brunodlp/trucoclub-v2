@@ -5,8 +5,8 @@ import { Carta } from "./truco/Carta";
 import Navegacion, { Encabezado } from "./Navegacion";
 import { pesos, Aviso } from "./plata";
 import { HojaDeposito, HojaRetiro, HojaNombre, HojaDni } from "./HojasPlata";
-import Soporte from "./Soporte";
-import { TarjetaCuenta, HojaCuenta } from "./MiCuenta";
+import { HojaCuenta, escucharAbrirCuenta } from "./MiCuenta";
+import RecordatorioInicio from "./AgregarAlInicio";
 import { useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
 
 /** Foto de perfil circular. Si no tiene foto, muestra la inicial. */
@@ -28,6 +28,31 @@ function FotoPerfil({ nombre, url, size = 56 }) {
 }
 
 /** Botón grande para ir a las mesas. */
+/** Fila discreta que abre el reglamento. */
+function ComoSeJuega({ onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className="mt-3 w-full flex items-center gap-3 rounded-2xl bg-white/[.04] ring-1 ring-white/10 py-2.5 pl-3 pr-3 text-left hover:bg-white/[.06] active:scale-[.99] transition"
+    >
+      <span className="w-9 h-9 shrink-0 rounded-xl bg-amber-300/15 text-amber-300 grid place-items-center">
+        <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+          <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" />
+          <path d="M9 8h7M9 11.5h5" />
+        </svg>
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-bold leading-tight">¿Cómo se juega?</span>
+        <span className="block text-[11px] text-white/60 mt-0.5 leading-tight">Envido, truco, flor y puntos</span>
+      </span>
+      <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 text-white/40" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m9 6 6 6-6 6" />
+      </svg>
+    </button>
+  );
+}
+
 function BotonJugar({ onClick }) {
   return (
     <button
@@ -125,6 +150,9 @@ export default function Inicio() {
     setTimeout(() => setAviso(""), 2600);
   };
 
+  // El menú de cuenta (arriba a la derecha) pide abrir "Mi cuenta"
+  useEffect(() => escucharAbrirCuenta(() => setHoja("cuenta")), []);
+
   // En el inicio no se muestra la barra de scroll (se puede seguir scrolleando igual)
   useEffect(() => {
     document.documentElement.classList.add("sin-barra-scroll");
@@ -139,12 +167,12 @@ export default function Inicio() {
 
       <main className="max-w-md mx-auto px-4">
         {/* Las tres cartas y el nombre */}
-        <div className="flex justify-center -space-x-6 mt-4 mb-5">
+        <div className="flex justify-center -space-x-6 mt-1 mb-3 scale-[.85] origin-bottom">
           <Carta carta={{ numero: 1, palo: "ESPADA" }} tam="md" className="-rotate-12 translate-y-2" />
           <Carta carta={{ numero: 7, palo: "ORO" }} tam="md" className="z-10" />
           <Carta carta={{ numero: 1, palo: "BASTO" }} tam="md" className="rotate-12 translate-y-2" />
         </div>
-        <h1 className="text-center text-5xl sm:text-6xl font-black tracking-[-0.04em] leading-none mb-8">
+        <h1 className="text-center text-[2.6rem] sm:text-6xl font-black tracking-[-0.04em] leading-none mb-6">
           Truco
           <span className="bg-gradient-to-b from-amber-200 via-amber-300 to-amber-500 bg-clip-text text-transparent">Club</span>
         </h1>
@@ -220,8 +248,10 @@ export default function Inicio() {
 
         <BotonJugar onClick={() => navigate("/juego")} />
 
-        <TarjetaCuenta onAbrir={() => setHoja("cuenta")} />
-        <Soporte />
+        {/* De vez en cuando, en el celu: "Agregalo a tu inicio" (también está siempre en el menú de cuenta) */}
+        <RecordatorioInicio />
+
+        <ComoSeJuega onClick={() => navigate("/reglamento")} />
       </main>
 
       {hoja === "deposito" && <HojaDeposito datos={datosPagos} dni={perfil?.dni} onCerrar={() => setHoja(null)} onSaldo={cargarPerfil} />}

@@ -15,32 +15,42 @@ const mesYAnio = (f) => {
   return `${MESES[m - 1]} de ${a}`;
 };
 
-const IconoPersona = ({ className = "w-6 h-6" }) => (
+export const IconoPersona = ({ className = "w-6 h-6" }) => (
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="12" cy="8" r="4" />
     <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
   </svg>
 );
 
-/** Tarjeta del inicio que abre "Mi cuenta". */
-export function TarjetaCuenta({ onAbrir }) {
-  return (
-    <button
-      onClick={onAbrir}
-      className="mt-4 w-full text-left rounded-3xl bg-white/[.04] ring-1 ring-white/10 p-4 flex items-center gap-3.5 hover:bg-white/[.06] active:scale-[.99] transition"
-    >
-      <div className="w-11 h-11 shrink-0 rounded-2xl bg-sky-400/15 text-sky-300 grid place-items-center">
-        <IconoPersona />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="font-bold leading-tight">Mi cuenta</p>
-        <p className="text-xs text-white/55 mt-0.5">Tu email, tu DNI y tus datos.</p>
-      </div>
-      <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 text-white/40" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="m9 6 6 6-6 6" />
-      </svg>
-    </button>
-  );
+// "Mi cuenta" se abre desde el menú de cuenta del encabezado (o tocando la foto en el inicio).
+// El menú está en todas las pantallas: si no estás en el inicio, te lleva y la abre ahí.
+const CLAVE_ABRIR = "trucoAbrirCuenta";
+
+/** La pide el menú de cuenta. */
+export function pedirAbrirCuenta() {
+  try {
+    sessionStorage.setItem(CLAVE_ABRIR, "1");
+  } catch {
+    /* sin almacenamiento */
+  }
+  window.dispatchEvent(new Event(CLAVE_ABRIR));
+}
+
+/** La usa el inicio: abre la hoja si alguien la pidió (ahora o justo antes de llegar). */
+export function escucharAbrirCuenta(abrir) {
+  const revisar = () => {
+    try {
+      if (sessionStorage.getItem(CLAVE_ABRIR)) {
+        sessionStorage.removeItem(CLAVE_ABRIR);
+        abrir();
+      }
+    } catch {
+      /* sin almacenamiento */
+    }
+  };
+  revisar();
+  window.addEventListener(CLAVE_ABRIR, revisar);
+  return () => window.removeEventListener(CLAVE_ABRIR, revisar);
 }
 
 /** Una fila de datos: etiqueta chica arriba, valor abajo y una acción opcional a la derecha. */
