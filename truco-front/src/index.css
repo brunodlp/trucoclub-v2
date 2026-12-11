@@ -29,6 +29,12 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Foco visible solo al navegar con teclado (Tab): un borde ámbar. Con el dedo o el mouse no aparece. */
+:where(button, a, [role="switch"], [tabindex]):focus-visible {
+  outline: 2px solid #fcd34d;
+  outline-offset: 2px;
+}
+
 /* Fondo general: oscuro y limpio */
 .bg-app {
   background-color: #0c0f0d;

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { API_URL, obtenerUsuario, pedirConSesion, leerError } from "../config";
 import Navegacion, { Encabezado } from "./Navegacion";
 import { pesos, formatearFecha, EstadoChip, IconoTipo, Hoja, BotonPrincipal, Aviso, ENTRA, NOMBRE_TIPO } from "./plata";
+import { cadaTanto } from "../cadaTanto";
 
 function Fila({ m, onCancelar }) {
   const entra = ENTRA.has(m.tipo);
@@ -64,8 +65,7 @@ export default function Movimientos() {
       return;
     }
     cargar();
-    const id = setInterval(cargar, 15000); // para ver cuando el admin lo aprueba
-    return () => clearInterval(id);
+    return cadaTanto(cargar, 15000); // para ver cuando el admin lo aprueba
   }, [usuario, navigate, cargar]);
 
   const mostrarAviso = (t) => {

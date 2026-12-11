@@ -1,0 +1,43 @@
+# Corre los tests del backend y compila el front en cada push y en cada pull request.
+# Si algo falla, GitHub te avisa (tilde rojo en el commit y mail). Lo ves en la pestaña "Actions" del repo.
+# Ojo: esto NO frena el deploy de Render (Render deploya igual); sirve para enterarte enseguida.
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (tests con Java 21)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: trucoclub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"   # la misma que usa Render (Dockerfile)
+          cache: maven
+      - name: Correr los tests
+        run: mvn -B test
+
+  front:
+    name: Front (que compile)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: truco-front
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: truco-front/package-lock.json
+      - run: npm ci
+      - name: Compilar
+        run: npm run build

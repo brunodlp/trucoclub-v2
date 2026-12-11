@@ -4,6 +4,7 @@ import { API_URL, obtenerUsuario, cerrarSesion as salir, esAdmin, pedirConSesion
 import { LogoConNombre } from "./Logo";
 import Campana from "./Notificaciones";
 import { Hoja } from "./plata";
+import { cadaTanto } from "../cadaTanto";
 
 // ------------------------------------------------------------------ íconos
 
@@ -59,15 +60,15 @@ function useMesaPendiente(activo) {
     if (!activo) return;
     let vivo = true;
     const revisar = () =>
-      pedirConSesion(`${API_URL}/api/truco/mesas`)
+      pedirConSesion(`${API_URL}/api/truco/mesas/mi-estado`) // solo mi estado, no toda la sala
         .then((r) => (r.ok ? r.json() : null))
         .then((s) => vivo && s && setEstado({ jugando: s.jugando, esperando: s.esperando }))
         .catch(() => {});
     revisar();
-    const id = setInterval(revisar, 8000);
+    const frenar = cadaTanto(revisar, 8000);
     return () => {
       vivo = false;
-      clearInterval(id);
+      frenar();
     };
   }, [activo]);
   return estado;

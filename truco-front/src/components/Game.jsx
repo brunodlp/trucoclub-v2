@@ -7,6 +7,7 @@ import Mesa from "./truco/Mesa";
 import Navegacion, { Encabezado } from "./Navegacion";
 import PreferenciaMovimiento from "./PreferenciaMovimiento";
 import { pesos, Hoja, BotonPrincipal, Aviso, useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
+import { cadaTanto } from "../cadaTanto";
 
 
 async function pedir(url, opciones) {
@@ -24,6 +25,25 @@ const textoMonto = (v) => (Number(v) === 0 ? "Gratis" : pesos.format(v).replace(
 // ==========================================================================
 // Hoja para armar una mesa: monto (o gratis) y a cuántos puntos
 // ==========================================================================
+/** Cartel mientras el admin está actualizando el sitio: no se pueden crear mesas ni entrar a una. */
+function AvisoMantenimiento() {
+  return (
+    <div className="mb-5 rounded-3xl bg-amber-300/10 ring-1 ring-amber-300/30 p-5 flex gap-3.5">
+      <div className="w-11 h-11 shrink-0 rounded-2xl bg-amber-300/15 text-amber-300 grid place-items-center">
+        <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.6 17.2a1.4 1.4 0 0 0 2 2l5.7-5.7a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.1-.6-.6-2.1z" />
+        </svg>
+      </div>
+      <div className="min-w-0">
+        <p className="font-bold leading-tight">Estamos actualizando TrucoClub</p>
+        <p className="text-sm text-white/65 mt-1">
+          En unos minutos podés volver a jugar. Las partidas que ya empezaron terminan normal y tu saldo está a salvo.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
   const [oculto] = useSaldoOculto();
   // Arranca en $1.000 si le alcanza; si no, en Gratis
@@ -146,7 +166,7 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
         ) : (
           <>
             Si ganás te llevás <b className="text-emerald-300 text-base tabular-nums">{pesos.format(premio).replace(",00", "")}</b>
-            <span className="text-white/35"> · comisión {comision}%</span>
+            <span className="text-white/55"> · comisión {comision}%</span>
           </>
         )}
       </p>
@@ -238,7 +258,7 @@ function TarjetaEnJuego({ m }) {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-sm min-w-0">
               <span className="font-semibold text-white/90 truncate">{m.jugador1}</span>
-              <span className="shrink-0 text-[11px] font-bold text-white/40">VS</span>
+              <span className="shrink-0 text-[11px] font-bold text-white/55">VS</span>
               <span className="font-semibold text-white/90 truncate">{m.jugador2}</span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 mt-2">
@@ -411,7 +431,7 @@ export default function Juego() {
   };
 
   // ==========================================
-  // 1. SALA: se actualiza cada 2 segundos
+  // 1. SALA: se actualiza cada 2 segundos (solo con la pestaña a la vista)
   // ==========================================
   const cargarSala = useCallback(async () => {
     try {
@@ -428,8 +448,7 @@ export default function Juego() {
   useEffect(() => {
     if (!usuario || mesa) return;
     cargarSala();
-    const id = setInterval(cargarSala, 2000);
-    return () => clearInterval(id);
+    return cadaTanto(cargarSala, 2000); // se pausa si la pestaña no está a la vista
   }, [usuario, mesa, cargarSala]);
 
   useEffect(() => {
@@ -458,6 +477,7 @@ export default function Juego() {
     orden === "asc" ? Number(a.monto) - Number(b.monto) : Number(b.monto) - Number(a.monto)
   );
   const saldo = Number(sala?.saldo ?? 0);
+  const enMantenimiento = !!sala?.mantenimiento;
   // Partidas que ya arrancaron (la mía no: si estoy jugando ya estoy en la mesa).
   // Se muestran de a poco: primero 5 y "Ver más" suma 10 más cada vez.
   const enJuego = (sala?.enJuego ?? []).filter((m) => !m.mia);
@@ -551,10 +571,10 @@ export default function Juego() {
         .then((v) => activo && setVista((previa) => masNueva(previa, v)))
         .catch(() => {});
     traer();
-    const id = setInterval(traer, 5000);
+    const frenar = cadaTanto(traer, 5000);
     return () => {
       activo = false;
-      clearInterval(id);
+      frenar();
     };
   }, [mesa, terminado]);
 
@@ -635,7 +655,7 @@ export default function Juego() {
           </button>
           <button
             onClick={() => setCreando(true)}
-            disabled={!opciones || !!miMesa}
+            disabled={!opciones || !!miMesa || enMantenimiento}
             className="h-11 px-5 rounded-full font-semibold bg-amber-300 text-neutral-900 hover:bg-amber-200 disabled:opacity-40 active:scale-95 transition flex items-center gap-1.5"
           >
             <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
@@ -645,6 +665,8 @@ export default function Juego() {
           </button>
           </div>
         </div>
+
+        {enMantenimiento && <AvisoMantenimiento />}
 
         {miMesa && <MiMesa m={miMesa} onCancelar={cancelarMiMesa} cancelando={cancelando} />}
 
@@ -658,7 +680,7 @@ export default function Juego() {
           </div>
         )}
 
-        {sala && otras.length === 0 && (
+        {sala && otras.length === 0 && !enMantenimiento && (
           <div className="rounded-3xl bg-white/5 ring-1 ring-white/10 p-8 text-center">
             <p className="font-semibold">No hay mesas abiertas</p>
             <p className="text-sm text-white/50 mt-1">{miMesa ? "Esperá a que alguien entre a la tuya." : "Creá una y esperá a que alguien entre."}</p>

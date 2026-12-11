@@ -3,6 +3,7 @@ import { API_URL, pedirConSesion, leerError, guardarPerfil } from "../config";
 import { Hoja, Campo, Copiable, BotonPrincipal, pesos, leerMonto, limpiarDni, formatoDni, CampoNacimiento, esMayorDeEdad, MAX_NOMBRE, normalizarNombre, problemaNombre } from "./plata";
 import { WHATSAPP_SOPORTE, linkSoporte } from "../config";
 import { mensajeSoporte } from "./Soporte";
+import { cadaTanto } from "../cadaTanto";
 
 async function enviar(ruta, monto, detalle) {
   const res = await pedirConSesion(`${API_URL}/api/movimientos/${ruta}`, {
@@ -86,8 +87,7 @@ export function HojaDeposito({ datos, dni, onCerrar, onSaldo }) {
 
   useEffect(() => {
     if (paso !== "transferir") return;
-    const id = setInterval(revisar, 4000);
-    return () => clearInterval(id);
+    return cadaTanto(revisar, 4000);
   }, [paso, revisar]);
 
   useEffect(() => {

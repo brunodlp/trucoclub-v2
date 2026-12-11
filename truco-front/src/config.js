@@ -78,7 +78,6 @@ export const cerrarSesion = () => {
   sessionStorage.removeItem("trucoRecuperando");
   supabase.auth.signOut().catch(() => {});
 };
-export const borrarUsuario = cerrarSesion;
 
 /** Un mensaje para mostrar en el login (ej: "Tu cuenta está suspendida"). Se lee una sola vez. */
 export const avisoParaLogin = (texto) => sessionStorage.setItem(CLAVE_AVISO, texto);

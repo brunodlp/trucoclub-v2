@@ -332,3 +332,14 @@ $$;
 
 revoke all on function public.corregir_email_registro(text, text, text) from public;
 grant execute on function public.corregir_email_registro(text, text, text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- Ajustes del sitio que se cambian desde el panel de admin (por ahora el modo mantenimiento).
+-- Mientras "mantenimiento" = 'true' no se pueden crear mesas ni entrar a una (para deployar sin cortar partidas).
+create table if not exists trucoclub.configuracion (
+  clave varchar(50) primary key,
+  valor varchar(200) not null,
+  actualizado timestamp not null default now()
+);
+alter table trucoclub.configuracion enable row level security;
+insert into trucoclub.configuracion (clave, valor) values ('mantenimiento', 'false') on conflict (clave) do nothing;

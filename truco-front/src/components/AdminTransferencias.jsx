@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { API_URL, pedirConSesion, leerError } from "../config";
 import { pesos, formatearFecha, Hoja, Campo, BotonPrincipal, leerMonto } from "./plata";
+import { cadaTanto } from "../cadaTanto";
 
 async function pedir(url, opciones) {
   const res = await pedirConSesion(url, opciones);
@@ -264,8 +265,7 @@ export default function AdminTransferencias({ onAviso, onCantidad }) {
 
   useEffect(() => {
     cargar();
-    const id = setInterval(cargar, 10000);
-    return () => clearInterval(id);
+    return cadaTanto(cargar, 10000);
   }, [cargar]);
 
   const listo = (texto) => {

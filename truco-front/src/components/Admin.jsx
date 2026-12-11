@@ -5,7 +5,9 @@ import Navegacion, { Encabezado } from "./Navegacion";
 import AdminGanancias from "./AdminGanancias";
 import AdminJugadores from "./AdminJugadores";
 import AdminTransferencias from "./AdminTransferencias";
+import AdminMantenimiento from "./AdminMantenimiento";
 import { pesos, formatearFecha, EstadoChip, IconoTipo, Hoja, Copiable, BotonPrincipal, Aviso, formatoDni } from "./plata";
+import { cadaTanto } from "../cadaTanto";
 
 const NOMBRE = { DEPOSITO: "Depósito", RETIRO: "Retiro" };
 
@@ -116,8 +118,7 @@ export default function Admin() {
       return;
     }
     cargar();
-    const id = setInterval(cargar, 10000);
-    return () => clearInterval(id);
+    return cadaTanto(cargar, 10000);
   }, [usuario, navigate, cargar]);
 
   const mostrarAviso = (t) => {
@@ -169,6 +170,8 @@ export default function Admin() {
           <p className="text-sm text-white/60">No tenés permiso para ver esta sección.</p>
         ) : (
           <>
+            <AdminMantenimiento onAviso={mostrarAviso} />
+
             <div className="flex gap-2 overflow-x-auto -mx-4 px-4 pb-1 mb-4 [scrollbar-width:none]">
               {[
                 ["pendientes", `Pendientes${pendientes?.length ? ` (${pendientes.length})` : ""}`],

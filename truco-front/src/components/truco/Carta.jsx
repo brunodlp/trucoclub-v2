@@ -13,7 +13,7 @@ const ORDEN_PALOS = ["ORO", "COPA", "ESPADA", "BASTO"];
 export function imagenCarta(numero, palo) {
   const base = ORDEN_PALOS.indexOf(palo) * 10;
   const posicion = numero <= 7 ? numero : numero - 2; // 10 → 8, 11 → 9, 12 → 10
-  return `/cartas/${base + posicion}.png`;
+  return `/cartas/${base + posicion}.webp`;
 }
 
 // Los tamaños salen de variables CSS (index.css) que se adaptan a la pantalla
@@ -50,7 +50,7 @@ export function Carta({ carta, tam = "lg", onClick, activa = false, apagada = fa
 export function Dorso({ tam = "md", className = "" }) {
   return (
     <div className={`${TAMANIOS[tam]} shrink-0 drop-shadow-[0_4px_8px_rgba(0,0,0,.45)] ${className}`}>
-      <img src="/cartas/dorso.png" alt="" draggable={false} className="block w-full h-auto" />
+      <img src="/cartas/dorso.webp" alt="" draggable={false} className="block w-full h-auto" />
     </div>
   );
 }

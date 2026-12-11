@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 // Piezas compartidas por Inicio, Movimientos y el panel de admin.
 
@@ -66,14 +66,71 @@ export function IconoTipo({ tipo }) {
 }
 
 /** Hoja que sube desde abajo (en compu queda como ventana centrada). */
+let hojasAbiertas = 0; // puede haber una hoja arriba de otra: el fondo se libera cuando se cierra la última
+
 export function Hoja({ titulo, onCerrar, children }) {
+  const panel = useRef(null);
+  const cerrar = useRef(onCerrar);
+  useEffect(() => {
+    cerrar.current = onCerrar;
+  });
+  const idTitulo = useId();
+
+  useEffect(() => {
+    // Mientras está abierta, la página de atrás no scrollea
+    hojasAbiertas++;
+    document.body.style.overflow = "hidden";
+    // El foco entra a la hoja y vuelve adonde estaba al cerrarla. (A la hoja y no al primer campo:
+    // en el celu, enfocar un campo abriría el teclado apenas se abre la hoja.)
+    const antes = document.activeElement;
+    panel.current?.focus({ preventScroll: true });
+    // Escape la cierra; Tab no se escapa de la hoja
+    const tecla = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        cerrar.current?.();
+      } else if (e.key === "Tab" && panel.current) {
+        const enfocables = [...panel.current.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
+          (el) => !el.disabled && el.offsetParent !== null
+        );
+        if (enfocables.length === 0) return;
+        const [a, z] = [enfocables[0], enfocables[enfocables.length - 1]];
+        if (e.shiftKey && document.activeElement === a) {
+          e.preventDefault();
+          z.focus();
+        } else if (!e.shiftKey && document.activeElement === z) {
+          e.preventDefault();
+          a.focus();
+        }
+      }
+    };
+    const nodo = panel.current;
+    nodo?.addEventListener("keydown", tecla);
+    return () => {
+      nodo?.removeEventListener("keydown", tecla);
+      hojasAbiertas--;
+      if (hojasAbiertas <= 0) {
+        hojasAbiertas = 0;
+        document.body.style.overflow = "";
+      }
+      if (antes && typeof antes.focus === "function") antes.focus({ preventScroll: true });
+    };
+  }, []);
+
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <button aria-label="Cerrar" onClick={onCerrar} className="anim-fundido absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
-      <div className="anim-subir relative w-full sm:max-w-md bg-neutral-900 ring-1 ring-white/10 rounded-t-3xl sm:rounded-3xl px-5 pt-3 pb-[max(env(safe-area-inset-bottom),20px)] max-h-[92dvh] overflow-y-auto">
+      <button aria-label="Cerrar" tabIndex={-1} onClick={onCerrar} className="anim-fundido absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={idTitulo}
+        tabIndex={-1}
+        className="anim-subir relative w-full sm:max-w-md bg-neutral-900 ring-1 ring-white/10 rounded-t-3xl sm:rounded-3xl px-5 pt-3 pb-[max(env(safe-area-inset-bottom),20px)] max-h-[92dvh] overflow-y-auto overscroll-contain outline-none"
+      >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-extrabold tracking-tight">{titulo}</h2>
+          <h2 id={idTitulo} className="text-xl font-extrabold tracking-tight">{titulo}</h2>
           <button onClick={onCerrar} aria-label="Cerrar" className="w-9 h-9 -mr-2 rounded-full grid place-items-center text-white/50 hover:text-white hover:bg-white/10">
             <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
@@ -86,16 +143,37 @@ export function Hoja({ titulo, onCerrar, children }) {
 
 /** Campo de texto. Si tiene `error`, se marca en rojo y el error reemplaza a la ayuda. */
 export function Campo({ etiqueta, ayuda, error, ...props }) {
+  // Las contraseñas tienen un ojito para ver lo que se escribió
+  const esClave = props.type === "password";
+  const [verClave, setVerClave] = useState(false);
   return (
     <label className="block">
       <span className={`block text-xs font-semibold mb-1.5 ${error ? "text-rose-300" : "text-white/60"}`}>{etiqueta}</span>
-      <input
-        {...props}
-        aria-invalid={error ? true : undefined}
-        className={`w-full h-12 rounded-2xl bg-white/[.06] outline-none px-4 text-base placeholder:text-white/40 ${
-          error ? "ring-2 ring-rose-400/80 focus:ring-rose-400" : "ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70"
-        }`}
-      />
+      <span className="relative block">
+        <input
+          {...props}
+          type={esClave && verClave ? "text" : props.type}
+          aria-invalid={error ? true : undefined}
+          className={`w-full h-12 rounded-2xl bg-white/[.06] outline-none px-4 text-base placeholder:text-white/50 ${esClave ? "pr-12" : ""} ${
+            error ? "ring-2 ring-rose-400/80 focus:ring-rose-400" : "ring-1 ring-white/10 focus:ring-2 focus:ring-amber-300/70"
+          }`}
+        />
+        {esClave && (
+          <button
+            type="button"
+            onClick={() => setVerClave((v) => !v)}
+            aria-label={verClave ? "Ocultar contraseña" : "Mostrar contraseña"}
+            aria-pressed={verClave}
+            className="absolute right-0.5 top-0.5 w-11 h-11 grid place-items-center rounded-xl text-white/55 hover:text-white/90 transition"
+          >
+            <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+              <circle cx="12" cy="12" r="2.8" />
+              {verClave && <path d="M4 4l16 16" />}
+            </svg>
+          </button>
+        )}
+      </span>
       {error ? (
         <span className="block text-xs text-rose-300 mt-1.5">{error}</span>
       ) : (
@@ -172,16 +250,6 @@ export function BotonOjo({ oculto, onClick, className = "" }) {
         {oculto && <path d="M4 4l16 16" />}
       </svg>
     </button>
-  );
-}
-
-/** "Comisión 5% · la más baja": se muestra en el inicio y en la sala. */
-export function ChipComision({ porcentaje = 5, className = "" }) {
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 ring-1 ring-emerald-400/25 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 ${className}`}>
-      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-      Comisión {porcentaje}% · la más baja
-    </span>
   );
 }
 

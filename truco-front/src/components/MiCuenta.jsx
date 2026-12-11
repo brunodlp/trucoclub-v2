@@ -49,7 +49,7 @@ function Fila({ etiqueta, valor, vacio, accion, onAccion }) {
     <div className="flex items-center gap-3 py-3.5">
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-semibold text-white/50">{etiqueta}</p>
-        <p className={`mt-0.5 break-all ${vacio ? "text-white/40 italic" : "font-semibold"}`}>{valor}</p>
+        <p className={`mt-0.5 break-all ${vacio ? "text-white/55 italic" : "font-semibold"}`}>{valor}</p>
       </div>
       {accion && (
         <button

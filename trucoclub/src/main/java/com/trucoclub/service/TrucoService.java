@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -90,8 +91,21 @@ public class TrucoService {
      * La sala: mesas esperando rival, partidas en juego, mi mesa (si estoy esperando), la partida en la que
      * estoy jugando y mi saldo.
      */
-    public record Sala(List<MesaSala> mesas, List<MesaEnJuego> enJuego, String esperando, String jugando, BigDecimal saldo) {
+    public record Sala(List<MesaSala> mesas, List<MesaEnJuego> enJuego, String esperando, String jugando, BigDecimal saldo,
+                       boolean mantenimiento) {
     }
+
+    /** Solo si estoy esperando rival o jugando (para la barra de abajo: no manda toda la sala). */
+    public record EstadoPropio(String esperando, String jugando) {
+    }
+
+    /** Cuántas mesas hay ahora (para el panel de mantenimiento). */
+    public record Conteo(int enJuego, int esperando) {
+    }
+
+    /** Lo que ve el jugador si intenta crear o entrar a una mesa durante el mantenimiento. */
+    public static final String MENSAJE_MANTENIMIENTO =
+            "Estamos actualizando TrucoClub. En unos minutos podés volver a jugar.";
 
     private final Map<String, Partida> partidasActivas = new ConcurrentHashMap<>();
     private final Map<String, Apuesta> apuestas = new ConcurrentHashMap<>();
@@ -111,6 +125,22 @@ public class TrucoService {
         this.usuarioRepository = usuarioRepository;
         this.historialRepository = historialRepository;
         this.apuestaService = apuestaService;
+    }
+
+    /** Modo mantenimiento (en los tests puede no estar: cuenta como apagado). */
+    private MantenimientoService mantenimiento;
+
+    @Autowired(required = false)
+    public void setMantenimiento(MantenimientoService mantenimiento) {
+        this.mantenimiento = mantenimiento;
+    }
+
+    private boolean enMantenimiento() {
+        return mantenimiento != null && mantenimiento.activo();
+    }
+
+    private void frenarSiHayMantenimiento() {
+        if (enMantenimiento()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, MENSAJE_MANTENIMIENTO);
     }
 
     // =====================================================================
@@ -178,7 +208,7 @@ public class TrucoService {
         if (enJuego.size() > MAX_EN_JUEGO) enJuego = new ArrayList<>(enJuego.subList(0, MAX_EN_JUEGO));
         BigDecimal saldo = usuarioRepository.findByUsername(usuario)
                 .map(u -> u.getSaldo() == null ? BigDecimal.ZERO : u.getSaldo()).orElse(BigDecimal.ZERO);
-        return new Sala(mesas, enJuego, esperando, jugando, saldo);
+        return new Sala(mesas, enJuego, esperando, jugando, saldo, enMantenimiento());
     }
 
     /**
@@ -197,6 +227,7 @@ public class TrucoService {
         if (puntosMax != 15 && puntosMax != 30) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Se juega a 15 o a 30 puntos.");
         }
+        frenarSiHayMantenimiento();
         // Primero la plata: si no le alcanza o ya tiene una mesa, esto corta acá
         Long apuestaId = apuestaService.crear(creador, monto, puntosMax);
         try {
@@ -228,6 +259,7 @@ public class TrucoService {
             String asiento = asientoDe(partida, nombre);
             if (asiento != null) return new MesaInfo(id, asiento); // reconexión
         }
+        frenarSiHayMantenimiento(); // volver a tu propia partida sí se puede; entrar a una nueva no
 
         // Su propia mesa esperando: se cierra antes (fuera del candado de la otra mesa)
         String propia = mesaEsperandoDe(nombre);
@@ -266,6 +298,57 @@ public class TrucoService {
             apuestas.remove(id);
             System.out.println("🗑️ Mesa " + id + " cancelada por " + nombre);
         }
+    }
+
+    /** Si el usuario está esperando rival o jugando. Sale de la memoria: no consulta la base. */
+    public EstadoPropio miEstado(String usuario) {
+        String esperando = null, jugando = null;
+        for (Map.Entry<String, Partida> e : partidasActivas.entrySet()) {
+            Partida p = e.getValue();
+            synchronized (p) {
+                EstadoJuego estado = p.getEstadoActual();
+                if (estado == EstadoJuego.ESPERANDO_JUGADORES) {
+                    Apuesta a = apuestas.get(e.getKey());
+                    if (a != null && a.creador().equals(usuario)) esperando = e.getKey();
+                } else if (estado != EstadoJuego.TERMINADO && asientoDe(p, usuario) != null) {
+                    jugando = e.getKey();
+                }
+            }
+        }
+        return new EstadoPropio(esperando, jugando);
+    }
+
+    /** Partidas que se están jugando y mesas esperando rival. */
+    public Conteo contarMesas() {
+        int enJuego = 0, esperando = 0;
+        for (Partida p : partidasActivas.values()) {
+            synchronized (p) {
+                EstadoJuego estado = p.getEstadoActual();
+                if (estado == EstadoJuego.ESPERANDO_JUGADORES) esperando++;
+                else if (estado != EstadoJuego.TERMINADO) enJuego++;
+            }
+        }
+        return new Conteo(enJuego, esperando);
+    }
+
+    /** Al prender el mantenimiento: cierra todas las mesas que esperan rival y devuelve las apuestas. */
+    public int cancelarMesasEsperando() {
+        int canceladas = 0;
+        for (Map.Entry<String, Partida> e : partidasActivas.entrySet()) {
+            Partida p = e.getValue();
+            String creador;
+            synchronized (p) {
+                if (p.getEstadoActual() != EstadoJuego.ESPERANDO_JUGADORES || p.getJugador1() == null) continue;
+                creador = p.getJugador1().getNombre();
+            }
+            try {
+                cancelarMesa(e.getKey(), creador);
+                canceladas++;
+            } catch (ResponseStatusException ex) {
+                // justo entró alguien: esa partida se juega normal
+            }
+        }
+        return canceladas;
     }
 
     /** Cancela la mesa que el usuario tenga esperando rival (se usa al suspender una cuenta). */

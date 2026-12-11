@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { API_URL, pedirConSesion, obtenerUsuario } from "../config";
 import { Hoja, formatearFecha } from "./plata";
+import { cadaTanto } from "../cadaTanto";
 
 const ESTILO = {
   OK: { clase: "bg-emerald-400/15 text-emerald-300", icono: <path d="m5 12.5 4.5 4.5L19 7.5" /> },
@@ -44,8 +45,7 @@ export default function Campana() {
 
   useEffect(() => {
     cargar();
-    const id = setInterval(cargar, 30000);
-    return () => clearInterval(id);
+    return cadaTanto(cargar, 30000);
   }, [cargar]);
 
   const abrir = () => {
