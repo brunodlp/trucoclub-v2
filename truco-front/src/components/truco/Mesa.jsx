@@ -2,6 +2,7 @@ import { pesos } from "../plata";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Carta, Dorso, HuecoCarta } from "./Carta";
 import Marcador from "./Marcador";
+import { ProgresoFinal, IconoRegalo } from "../Objetivo";
 
 const SEGUNDOS_TURNO = 15;
 
@@ -202,7 +203,7 @@ function Baza({ suya, mia, abrioYo }) {
   );
 }
 
-export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAbandonar }) {
+export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAbandonar, objetivo, recienCumplido, comision = 5 }) {
   const { yo, rival } = vista;
   const [bloqueado, intentar] = useBloqueo(vista.msBloqueo, vista);
   const acciones = {
@@ -582,6 +583,14 @@ export default function Mesa({ vista, conectado, acciones: enviar, onSalir, onAb
                     {vista.ganadorPartido === yo.nombre ? `+${pesos.format(vista.premio)}` : `−${pesos.format(vista.monto)}`}
                   </p>
                 )}
+                {/* Cobró sin comisión (premio del objetivo diario) */}
+                {Number(vista.monto) > 0 && vista.ganadorPartido === yo.nombre && Number(vista.premio) >= Number(vista.monto) * 2 && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 ring-1 ring-emerald-300/40 px-3 py-1 text-xs font-semibold text-emerald-200">
+                    <IconoRegalo className="w-4 h-4" />
+                    Sin comisión · te ahorraste {pesos.format((Number(vista.monto) * 2 * comision) / 100).replace(",00", "")}
+                  </p>
+                )}
+                {Number(vista.monto) > 0 && <ProgresoFinal objetivo={objetivo} recienCumplido={recienCumplido} />}
                 <button onClick={onSalir} className="mt-6 w-full h-12 bg-white text-neutral-900 font-semibold rounded-full active:scale-95 transition">
                   Volver a Mesas
                 </button>

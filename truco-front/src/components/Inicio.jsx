@@ -7,6 +7,7 @@ import { pesos, Aviso } from "./plata";
 import { HojaDeposito, HojaRetiro, HojaNombre, HojaDni } from "./HojasPlata";
 import { HojaCuenta, escucharAbrirCuenta } from "./MiCuenta";
 import RecordatorioInicio from "./AgregarAlInicio";
+import ObjetivoDiario, { useObjetivo } from "./Objetivo";
 import { useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
 
 /** Foto de perfil circular. Si no tiene foto, muestra la inicial. */
@@ -89,6 +90,7 @@ export default function Inicio() {
   const [hoja, setHoja] = useState(null); // "deposito" | "retiro" | "nombre" | null
   const [datosPagos, setDatosPagos] = useState(null);
   const [oculto, alternarOculto] = useSaldoOculto();
+  const [objetivo] = useObjetivo(!!usuario);
 
   const cargarPerfil = useCallback(() => {
     pedirConSesion(`${API_URL}/api/usuarios/yo`)
@@ -247,6 +249,9 @@ export default function Inicio() {
         </section>
 
         <BotonJugar onClick={() => navigate("/juego")} />
+
+        {/* Objetivo de hoy: 5 partidas con plata → una victoria sin comisión */}
+        <ObjetivoDiario objetivo={objetivo} onJugar={() => navigate("/juego")} />
 
         {/* De vez en cuando, en el celu: "Agregalo a tu inicio" (también está siempre en el menú de cuenta) */}
         <RecordatorioInicio />

@@ -1,6 +1,7 @@
 package com.trucoclub.service;
 
 import com.trucoclub.entity.*;
+import com.trucoclub.repository.BeneficioRepository;
 import com.trucoclub.repository.MesaApuestaRepository;
 import com.trucoclub.repository.MovimientoRepository;
 import com.trucoclub.repository.NotificacionRepository;
@@ -25,11 +26,13 @@ class MundoDePrueba {
     final List<Movimiento> movimientos = new ArrayList<>();
     final List<MesaApuesta> mesas = new ArrayList<>();
     final List<Notificacion> notificaciones = new ArrayList<>();
+    final List<Beneficio> beneficios = new ArrayList<>();
 
     final UsuarioRepository usuarioRepo = mock(UsuarioRepository.class);
     final MovimientoRepository movimientoRepo = mock(MovimientoRepository.class);
     final MesaApuestaRepository mesaRepo = mock(MesaApuestaRepository.class);
     final NotificacionRepository notificacionRepo = mock(NotificacionRepository.class);
+    final BeneficioRepository beneficioRepo = mock(BeneficioRepository.class);
     final NotificacionService notificacionService = new NotificacionService(notificacionRepo);
 
     MundoDePrueba() {
@@ -103,6 +106,61 @@ class MundoDePrueba {
                     .filter(m -> m.getCreador().getUsername().equals(u)
                             || (m.getRival() != null && m.getRival().getUsername().equals(u)))
                     .count();
+        });
+
+        when(mesaRepo.terminadasDeUsuarioDesde(anyLong(), any(), any())).thenAnswer(inv -> {
+            Long id = inv.getArgument(0);
+            EstadoMesa estado = inv.getArgument(1);
+            LocalDateTime desde = inv.getArgument(2);
+            return mesas.stream()
+                    .filter(m -> m.getEstado() == estado && m.getMonto().signum() > 0 && m.getTerminada() != null
+                            && !m.getTerminada().isBefore(desde))
+                    .filter(m -> m.getCreador().getId().equals(id) || (m.getRival() != null && m.getRival().getId().equals(id)))
+                    .sorted(Comparator.comparing(MesaApuesta::getTerminada).thenComparing(MesaApuesta::getId))
+                    .toList();
+        });
+
+        // ---- beneficios (objetivo diario)
+        when(beneficioRepo.save(any())).thenAnswer(inv -> {
+            Beneficio b = inv.getArgument(0);
+            if (b.getId() == null) {
+                b.setId((long) beneficios.size() + 1);
+                beneficios.add(b);
+            }
+            return b;
+        });
+        when(beneficioRepo.otorgar(anyLong(), any(), any(), any(), any())).thenAnswer(inv -> {
+            Long id = inv.getArgument(0);
+            java.time.LocalDate dia = inv.getArgument(2);
+            if (beneficios.stream().anyMatch(b -> b.getUsuario().getId().equals(id) && b.getFechaObjetivo().equals(dia))) return 0;
+            Usuario u = usuarios.values().stream().filter(x -> x.getId().equals(id)).findFirst().orElseThrow();
+            Beneficio b = new Beneficio(u, inv.getArgument(1), dia, inv.getArgument(3), inv.getArgument(4));
+            b.setId((long) beneficios.size() + 1);
+            beneficios.add(b);
+            return 1;
+        });
+        when(beneficioRepo.paraUsar(anyLong(), any(), any())).thenAnswer(inv -> {
+            Long id = inv.getArgument(0);
+            BigDecimal monto = inv.getArgument(1);
+            LocalDateTime ahora = inv.getArgument(2);
+            return beneficios.stream()
+                    .filter(b -> b.getUsuario().getId().equals(id) && b.getUsado() == null && b.getVence().isAfter(ahora)
+                            && b.getTope().compareTo(monto) >= 0)
+                    .sorted(Comparator.comparing(Beneficio::getTope).thenComparing(Beneficio::getVence))
+                    .toList();
+        });
+        when(beneficioRepo.disponibles(anyLong(), any())).thenAnswer(inv -> {
+            Long id = inv.getArgument(0);
+            LocalDateTime ahora = inv.getArgument(1);
+            return beneficios.stream()
+                    .filter(b -> b.getUsuario().getId().equals(id) && b.getUsado() == null && b.getVence().isAfter(ahora))
+                    .sorted(Comparator.comparing(Beneficio::getVence))
+                    .toList();
+        });
+        when(beneficioRepo.existsByUsuarioIdAndFechaObjetivo(anyLong(), any())).thenAnswer(inv -> {
+            Long id = inv.getArgument(0);
+            java.time.LocalDate dia = inv.getArgument(1);
+            return beneficios.stream().anyMatch(b -> b.getUsuario().getId().equals(id) && b.getFechaObjetivo().equals(dia));
         });
 
         // ---- notificaciones

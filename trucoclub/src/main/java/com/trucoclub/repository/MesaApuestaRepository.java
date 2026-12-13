@@ -45,6 +45,12 @@ public interface MesaApuestaRepository extends JpaRepository<MesaApuesta, Long> 
     @Query("select m from MesaApuesta m where m.creador.id = :id or m.rival.id = :id order by m.id desc")
     List<MesaApuesta> deUsuario(@Param("id") Long usuarioId);
 
+    /** Mesas con plata de un jugador (como creador o rival) que terminaron desde un momento, en orden de llegada. */
+    @Query("select m from MesaApuesta m where m.estado = :estado and m.monto > 0 and m.terminada >= :desde "
+            + "and (m.creador.id = :id or m.rival.id = :id) order by m.terminada asc, m.id asc")
+    List<MesaApuesta> terminadasDeUsuarioDesde(@Param("id") Long usuarioId, @Param("estado") EstadoMesa estado,
+                                               @Param("desde") LocalDateTime desde);
+
     /** Suma de lo apostado por cada jugador en mesas con cierto estado. */
     @Query("select coalesce(sum(m.monto), 0) from MesaApuesta m where m.estado = :estado")
     BigDecimal sumarMontos(@Param("estado") EstadoMesa estado);

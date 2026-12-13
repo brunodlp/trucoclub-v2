@@ -9,6 +9,7 @@ import PreferenciaMovimiento from "./PreferenciaMovimiento";
 import { pesos, Hoja, BotonPrincipal, Aviso, useSaldoOculto, saldoVisible, BotonOjo } from "./plata";
 import { cadaTanto } from "../cadaTanto";
 import { marcarQueJugo } from "../anclarInicio";
+import { useObjetivo, cubreMonto, FranjaObjetivo, ChipSinComision, ElegirPremio } from "./Objetivo";
 
 
 async function pedir(url, opciones) {
@@ -45,7 +46,7 @@ function AvisoMantenimiento() {
   );
 }
 
-function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
+function HojaCrear({ montos, comision, saldo, objetivo, onCerrar, onCreada }) {
   const [oculto] = useSaldoOculto();
   // Arranca en $1.000 si le alcanza; si no, en Gratis
   const [indice, setIndice] = useState(() => (saldo >= 1000 && montos.includes(1000) ? montos.indexOf(1000) : 0));
@@ -58,6 +59,9 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
   const gratis = monto === 0;
   const premio = monto * 2 * (1 - comision / 100);
   const alcanza = saldo >= monto;
+  const puedePremio = cubreMonto(objetivo, monto); // tiene el premio del objetivo diario y alcanza para este monto
+  const [usarPremio, setUsarPremio] = useState(true); // si puede, por defecto lo usa (lo puede destildar)
+  const sinComision = puedePremio && usarPremio;
   // "Todo": el monto más alto de la lista que entra en el saldo (los montos van por escalones)
   const indiceTodo = montos.reduce((mejor, v, i) => (v > 0 && v <= saldo ? i : mejor), 0);
 
@@ -68,7 +72,7 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
       await pedir(`${API_URL}/api/truco/mesas`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ monto, puntos, flor: conFlor }),
+        body: JSON.stringify({ monto, puntos, flor: conFlor, premio: sinComision }),
       });
       onCreada();
     } catch (e) {
@@ -160,10 +164,22 @@ function HojaCrear({ montos, comision, saldo, onCerrar, onCreada }) {
         ))}
       </div>
 
+      {/* Partido sin comisión del objetivo diario: elige si usarlo en esta mesa */}
+      {puedePremio && alcanza && (
+        <div className="mt-6">
+          <ElegirPremio activo={usarPremio} onCambiar={setUsarPremio} />
+        </div>
+      )}
+
       {/* Lo que se gana (o que es para practicar) */}
       <p className={`mt-8 text-center text-sm text-white/60 min-h-5 transition ${alcanza ? "" : "opacity-30"}`}>
         {gratis ? (
           "Partida para practicar, sin plata"
+        ) : sinComision ? (
+          <>
+            Si ganás te llevás <b className="text-emerald-300 text-base tabular-nums">{pesos.format(monto * 2).replace(",00", "")}</b>
+            <span className="text-emerald-300/80"> · sin comisión</span>
+          </>
         ) : (
           <>
             Si ganás te llevás <b className="text-emerald-300 text-base tabular-nums">{pesos.format(premio).replace(",00", "")}</b>
@@ -212,7 +228,7 @@ function ChipPuntos({ puntos }) {
   );
 }
 
-function TarjetaMesa({ m, onJugar }) {
+function TarjetaMesa({ m, onJugar, sinComision }) {
   return (
     <li className="rounded-3xl bg-white/[.05] ring-1 ring-white/10 p-4 flex items-center gap-4">
       <div className="min-w-0 flex-1">
@@ -220,6 +236,7 @@ function TarjetaMesa({ m, onJugar }) {
         <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
           <ChipPuntos puntos={m.puntos} />
           {m.conFlor && <ChipFlor />}
+          {sinComision && <ChipSinComision />}
         </div>
         <p className="text-xs text-white/50 mt-2 truncate">
           de <span className="text-white/80 font-semibold">{m.creador}</span>
@@ -410,12 +427,17 @@ export default function Juego() {
   const [errorSala, setErrorSala] = useState("");
   const [creando, setCreando] = useState(false);
   const [aJugar, setAJugar] = useState(null);
+  const [usarPremioAlEntrar, setUsarPremioAlEntrar] = useState(true);
   const [entrando, setEntrando] = useState(false);
   const [errorEntrar, setErrorEntrar] = useState("");
   const [cancelando, setCancelando] = useState(false);
   const [aviso, setAviso] = useState("");
   const [configurando, setConfigurando] = useState(false);
   const [oculto, alternarOculto] = useSaldoOculto();
+  // Objetivo del día: se trae al entrar y al volver de una partida
+  const [objetivo, recargarObjetivo] = useObjetivo(!!usuario);
+  const [recienCumplido, setRecienCumplido] = useState(false);
+  const [objetivoAlFinal, setObjetivoAlFinal] = useState(null); // el objetivo ya contando la partida que terminó
 
   const [mesa, setMesa] = useState(null); // { mesaId }
   const [vista, setVista] = useState(null);
@@ -502,7 +524,12 @@ export default function Juego() {
     setEntrando(true);
     setErrorEntrar("");
     try {
-      const info = await pedir(`${API_URL}/api/truco/mesas/${aJugar.mesaId}/unirse`, { method: "POST" });
+      const premio = cubreMonto(objetivo, aJugar.monto) && usarPremioAlEntrar;
+      const info = await pedir(`${API_URL}/api/truco/mesas/${aJugar.mesaId}/unirse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ premio }),
+      });
       setAJugar(null);
       setMesa({ mesaId: info.mesaId });
     } catch (e) {
@@ -584,6 +611,24 @@ export default function Juego() {
     if (terminado) marcarQueJugo();
   }, [terminado]);
 
+  // Terminó: un ratito después (cuando el servidor ya pagó) se pide el objetivo para mostrar cuánto falta,
+  // y la mesa de nuevo por si cobró sin comisión (el premio cambia)
+  useEffect(() => {
+    if (!terminado || !mesa) return;
+    const cumplidoAntes = !!objetivo?.cumplidoHoy;
+    const id = setTimeout(() => {
+      recargarObjetivo().then((o) => {
+        setRecienCumplido(!!o?.cumplidoHoy && !cumplidoAntes);
+        setObjetivoAlFinal(o);
+      });
+      pedir(`${API_URL}/api/truco/mesas/${mesa.mesaId}`)
+        .then((v) => setVista((previa) => masNueva(previa, v)))
+        .catch(() => {});
+    }, 1200);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [terminado, mesa]);
+
   // Cada acción lleva la versión de la mesa que se estaba viendo: si el servidor ya avanzó, la descarta.
   const enviar = (destino, cuerpo) => {
     const c = clienteRef.current;
@@ -602,6 +647,9 @@ export default function Juego() {
     setMesa(null);
     setVista(null);
     setSala(null);
+    setRecienCumplido(false);
+    setObjetivoAlFinal(null);
+    recargarObjetivo();
   };
 
   // Abandonar: el servidor termina la partida para los dos y gana el otro
@@ -623,7 +671,18 @@ export default function Juego() {
   if (!usuario) return null;
 
   if (mesa && vista) {
-    return <Mesa vista={vista} conectado={conectado} acciones={acciones} onSalir={salirDeLaMesa} onAbandonar={abandonarMesa} />;
+    return (
+      <Mesa
+        vista={vista}
+        conectado={conectado}
+        acciones={acciones}
+        onSalir={salirDeLaMesa}
+        onAbandonar={abandonarMesa}
+        objetivo={objetivoAlFinal}
+        recienCumplido={recienCumplido}
+        comision={opciones?.comision ?? 5}
+      />
+    );
   }
 
   if (mesa) {
@@ -674,6 +733,8 @@ export default function Juego() {
 
         {enMantenimiento && <AvisoMantenimiento />}
 
+        {!enMantenimiento && <FranjaObjetivo objetivo={objetivo} />}
+
         {miMesa && <MiMesa m={miMesa} onCancelar={cancelarMiMesa} cancelando={cancelando} />}
 
         {errorSala && !sala && <p className="text-sm text-rose-300">{errorSala}</p>}
@@ -706,8 +767,10 @@ export default function Juego() {
               <TarjetaMesa
                 key={m.mesaId}
                 m={m}
+                sinComision={cubreMonto(objetivo, m.monto)}
                 onJugar={(x) => {
                   setErrorEntrar("");
+                  setUsarPremioAlEntrar(true);
                   setAJugar(x);
                 }}
               />
@@ -752,6 +815,7 @@ export default function Juego() {
           montos={opciones.gratis ? [0, ...opciones.montos] : opciones.montos}
           comision={opciones.comision}
           saldo={saldo}
+          objetivo={objetivo}
           onCerrar={() => setCreando(false)}
           onCreada={() => {
             setCreando(false);
@@ -768,7 +832,19 @@ export default function Juego() {
               ["A", `${aJugar.puntos} puntos`],
               ["Flor", aJugar.conFlor ? "Con flor" : "Sin flor"],
               ["Ponés", textoMonto(aJugar.monto)],
-              ["Premio si ganás", Number(aJugar.monto) === 0 ? "Partida gratis" : pesos.format(aJugar.premio)],
+              [
+                "Premio si ganás",
+                Number(aJugar.monto) === 0 ? (
+                  "Partida gratis"
+                ) : cubreMonto(objetivo, aJugar.monto) && usarPremioAlEntrar ? (
+                  <span className="flex items-center gap-2">
+                    <s className="text-white/35 font-medium">{pesos.format(aJugar.premio)}</s>
+                    {pesos.format(Number(aJugar.monto) * 2)}
+                  </span>
+                ) : (
+                  pesos.format(aJugar.premio)
+                ),
+              ],
               ...(Number(aJugar.monto) > 0 ? [["Tu saldo", saldoVisible(saldo, oculto)]] : []),
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between py-2.5 text-sm">
@@ -777,6 +853,11 @@ export default function Juego() {
               </div>
             ))}
           </div>
+          {cubreMonto(objetivo, aJugar.monto) && (
+            <div className="mb-4">
+              <ElegirPremio activo={usarPremioAlEntrar} onCambiar={setUsarPremioAlEntrar} />
+            </div>
+          )}
           {miMesa && (
             <p className="text-xs text-amber-200/90 mb-3">
               {Number(miMesa.monto) === 0 ? "Tu mesa gratis se cancela." : `Tu mesa de ${pesos.format(miMesa.monto)} se cancela y te devolvemos la plata.`}

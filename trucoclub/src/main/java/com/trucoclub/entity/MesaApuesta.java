@@ -56,6 +56,13 @@ public class MesaApuesta {
 
     private LocalDateTime terminada;
 
+    /** Si el creador / el rival eligieron jugar esta mesa con su partido sin comisión (objetivo diario). */
+    @Column(name = "con_premio_creador", nullable = false)
+    private boolean conPremioCreador;
+
+    @Column(name = "con_premio_rival", nullable = false)
+    private boolean conPremioRival;
+
     public MesaApuesta() {}
 
     public MesaApuesta(Usuario creador, BigDecimal monto, int puntos) {
@@ -87,4 +94,8 @@ public class MesaApuesta {
     public LocalDateTime getCreada() { return creada; }
     public LocalDateTime getTerminada() { return terminada; }
     public void setTerminada(LocalDateTime terminada) { this.terminada = terminada; }
+    public boolean isConPremioCreador() { return conPremioCreador; }
+    public void setConPremioCreador(boolean conPremioCreador) { this.conPremioCreador = conPremioCreador; }
+    public boolean isConPremioRival() { return conPremioRival; }
+    public void setConPremioRival(boolean conPremioRival) { this.conPremioRival = conPremioRival; }
 }

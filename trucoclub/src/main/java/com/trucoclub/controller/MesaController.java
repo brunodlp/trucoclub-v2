@@ -31,7 +31,11 @@ import java.util.Map;
 public class MesaController {
 
     /** Lo que manda el front para crear una mesa. */
-    public record NuevaMesa(BigDecimal monto, Integer puntos, Boolean flor) {
+    public record NuevaMesa(BigDecimal monto, Integer puntos, Boolean flor, Boolean premio) {
+    }
+
+    /** Al entrar a una mesa: si juega con su partido sin comisión (objetivo diario). */
+    public record Entrada(Boolean premio) {
     }
 
     private final TrucoService trucoService;
@@ -61,12 +65,14 @@ public class MesaController {
         if (pedido == null || pedido.monto() == null || pedido.puntos() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Elegí el monto y a cuántos puntos.");
         }
-        return trucoService.crearMesa(usuario, pedido.monto(), pedido.puntos(), Boolean.TRUE.equals(pedido.flor()));
+        return trucoService.crearMesa(usuario, pedido.monto(), pedido.puntos(), Boolean.TRUE.equals(pedido.flor()),
+                Boolean.TRUE.equals(pedido.premio()));
     }
 
     @PostMapping("/{id}/unirse")
-    public MesaInfo unirse(@RequestAttribute(AuthInterceptor.ATRIBUTO_USUARIO) String usuario, @PathVariable String id) {
-        return trucoService.unirse(id, usuario);
+    public MesaInfo unirse(@RequestAttribute(AuthInterceptor.ATRIBUTO_USUARIO) String usuario, @PathVariable String id,
+                           @RequestBody(required = false) Entrada entrada) {
+        return trucoService.unirse(id, usuario, entrada != null && Boolean.TRUE.equals(entrada.premio()));
     }
 
     @PostMapping("/{id}/cancelar")

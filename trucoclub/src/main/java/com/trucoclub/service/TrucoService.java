@@ -221,6 +221,11 @@ public class TrucoService {
 
     /** Igual, eligiendo si se juega con flor. */
     public MesaInfo crearMesa(String creador, BigDecimal monto, int puntosMax, boolean conFlor) {
+        return crearMesa(creador, monto, puntosMax, conFlor, false);
+    }
+
+    /** Igual, eligiendo además si el creador juega con su partido sin comisión (objetivo diario). */
+    public MesaInfo crearMesa(String creador, BigDecimal monto, int puntosMax, boolean conFlor, boolean conPremio) {
         if (creador == null || creador.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta el nombre del jugador");
         }
@@ -229,7 +234,7 @@ public class TrucoService {
         }
         frenarSiHayMantenimiento();
         // Primero la plata: si no le alcanza o ya tiene una mesa, esto corta acá
-        Long apuestaId = apuestaService.crear(creador, monto, puntosMax);
+        Long apuestaId = apuestaService.crear(creador, monto, puntosMax, conPremio);
         try {
             Partida partida = new Partida(new Jugador(creador), new Jugador(""), puntosMax, conFlor);
             partida.esperarRival();
@@ -253,6 +258,11 @@ public class TrucoService {
      * Si ya estaba sentado (recargó la página) le devuelve su silla sin cobrar nada.
      */
     public MesaInfo unirse(String mesaId, String nombre) {
+        return unirse(mesaId, nombre, false);
+    }
+
+    /** Igual, eligiendo si juega con su partido sin comisión (objetivo diario). */
+    public MesaInfo unirse(String mesaId, String nombre, boolean conPremio) {
         String id = mesaId == null ? "" : mesaId.trim().toUpperCase();
         Partida partida = buscar(id);
         synchronized (partida) {
@@ -273,7 +283,7 @@ public class TrucoService {
             if (apuesta == null) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Esa mesa ya no está disponible.");
             }
-            apuestaService.entrar(apuesta.id(), nombre); // si no le alcanza el saldo, corta acá
+            apuestaService.entrar(apuesta.id(), nombre, conPremio); // si no le alcanza el saldo, corta acá
             partida.sentarRival(nombre);
             despuesDeAccion(id, partida, null);
             System.out.println("🤝 " + nombre + " entró a la mesa " + id);
@@ -612,6 +622,11 @@ public class TrucoService {
         try {
             BigDecimal premio = apuestaService.pagarPremio(apuesta.id(), ganador);
             System.out.println("💰 Mesa " + mesaId + ": " + ganador + " cobra $" + premio);
+            // Ganó sin comisión (objetivo diario): el cartel final muestra lo que cobró de verdad
+            if (premio != null && premio.compareTo(apuesta.premio()) != 0) {
+                partida.setApuesta(apuesta.monto(), premio);
+                publicar(mesaId, partida);
+            }
         } catch (RuntimeException e) {
             premioPagado.remove(mesaId);
             System.out.println("⚠️ No se pudo pagar el premio de la mesa " + mesaId + ": " + e.getMessage());

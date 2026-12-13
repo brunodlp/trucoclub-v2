@@ -4,6 +4,7 @@ import com.trucoclub.entity.*;
 import com.trucoclub.repository.MesaApuestaRepository;
 import com.trucoclub.repository.MovimientoRepository;
 import com.trucoclub.repository.UsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +23,7 @@ import java.util.Set;
  *  - Crear mesa:   se descuenta la apuesta del creador.
  *  - Cancelarla:   se le devuelve (solo si todavía no entró nadie).
  *  - Entrar:       se descuenta la apuesta del que entra.
- *  - Terminar:     el ganador cobra monto x 2 menos el 5%.
+ *  - Terminar:     el ganador cobra monto x 2 menos el 5% (o sin comisión si tiene el premio del objetivo diario).
  *  - Al arrancar:  las mesas que quedaron abiertas o a medio jugar se anulan y se devuelve todo.
  *  - Mesas gratis (monto $0): mismo recorrido, pero no se mueve plata ni quedan movimientos.
  *
@@ -47,9 +48,22 @@ public class ApuestaService {
         this.notificaciones = notificaciones;
     }
 
+    /** Objetivo diario (en los tests puede no estar: entonces siempre se cobra comisión y no se cuentan partidas). */
+    private ObjetivoService objetivos;
+
+    @Autowired(required = false)
+    public void setObjetivos(ObjetivoService objetivos) {
+        this.objetivos = objetivos;
+    }
+
     /** Descuenta la apuesta del creador y registra la mesa. Devuelve el id de la mesa en la base. */
-    @Transactional
     public Long crear(String username, BigDecimal monto, int puntos) {
+        return crear(username, monto, puntos, false);
+    }
+
+    /** Igual, eligiendo si juega con su partido sin comisión (si gana y le alcanza el tope, no paga comisión). */
+    @Transactional
+    public Long crear(String username, BigDecimal monto, int puntos, boolean conPremio) {
         if (!MontosMesa.valido(monto)) {
             throw error(HttpStatus.BAD_REQUEST, "Ese monto no es válido para una mesa.");
         }
@@ -59,7 +73,9 @@ public class ApuestaService {
         }
         BigDecimal valor = monto.setScale(2);
         descontar(usuario, valor, "Mesa de " + plata(valor) + " a " + puntos);
-        return mesaRepository.save(new MesaApuesta(usuario, valor, puntos)).getId();
+        MesaApuesta mesa = new MesaApuesta(usuario, valor, puntos);
+        mesa.setConPremioCreador(conPremio);
+        return mesaRepository.save(mesa).getId();
     }
 
     /** El creador cierra la mesa antes de que entre alguien: se le devuelve la apuesta. */
@@ -76,8 +92,13 @@ public class ApuestaService {
     }
 
     /** Descuenta la apuesta del que entra y la mesa pasa a JUGANDO. */
-    @Transactional
     public void entrar(Long mesaId, String username) {
+        entrar(mesaId, username, false);
+    }
+
+    /** Igual, eligiendo si juega con su partido sin comisión. */
+    @Transactional
+    public void entrar(Long mesaId, String username, boolean conPremio) {
         MesaApuesta mesa = bloquearMesa(mesaId);
         if (mesa.getEstado() != EstadoMesa.ESPERANDO) {
             throw error(HttpStatus.CONFLICT, "Alguien ya entró a esa mesa.");
@@ -91,6 +112,7 @@ public class ApuestaService {
         }
         descontar(usuario, mesa.getMonto(), "Mesa vs " + mesa.getCreador().getUsername());
         mesa.setRival(usuario);
+        mesa.setConPremioRival(conPremio);
         mesa.setEstado(EstadoMesa.JUGANDO);
         mesaRepository.save(mesa);
     }
@@ -106,13 +128,16 @@ public class ApuestaService {
         if (!ganador.equals(creador) && !ganador.equals(rival)) {
             throw error(HttpStatus.CONFLICT, "El ganador no está en la mesa.");
         }
-        BigDecimal premio = MontosMesa.premio(mesa.getMonto());
         String perdedor = ganador.equals(creador) ? rival : creador;
         Usuario uGanador = bloquear(ganador);
-        acreditar(uGanador, premio, TipoMovimiento.PREMIO, "Ganaste vs " + perdedor);
+        // ¿Eligió jugar esta mesa con su partido sin comisión, y le alcanza el tope? (se gasta solo al ganar)
+        boolean quiso = ganador.equals(creador) ? mesa.isConPremioCreador() : mesa.isConPremioRival();
+        boolean sinComision = quiso && objetivos != null && objetivos.usarSiCorresponde(uGanador, mesa);
+        BigDecimal premio = sinComision ? mesa.getMonto().multiply(BigDecimal.valueOf(2)) : MontosMesa.premio(mesa.getMonto());
+        acreditar(uGanador, premio, TipoMovimiento.PREMIO, "Ganaste vs " + perdedor + (sinComision ? " · sin comisión" : ""));
         if (premio.signum() > 0) {
             notificaciones.avisar(uGanador, Notificacion.Tipo.PREMIO,
-                    "¡Ganaste " + Plata.formato(premio) + " contra " + perdedor + "!");
+                    "¡Ganaste " + Plata.formato(premio) + " contra " + perdedor + "!" + (sinComision ? " 🎁 Sin comisión." : ""));
         }
 
         mesa.setEstado(EstadoMesa.TERMINADA);
@@ -122,6 +147,8 @@ public class ApuestaService {
         mesa.setComision(mesa.getMonto().multiply(BigDecimal.valueOf(2)).subtract(premio));
         mesa.setTerminada(Movimiento.ahora());
         mesaRepository.save(mesa);
+        // Cuenta para el objetivo diario de los dos (el beneficio que se gane acá vale desde la próxima)
+        if (objetivos != null) objetivos.despuesDePartida(mesa);
         return premio;
     }
 

@@ -343,3 +343,24 @@ create table if not exists trucoclub.configuracion (
 );
 alter table trucoclub.configuracion enable row level security;
 insert into trucoclub.configuracion (clave, valor) values ('mantenimiento', 'false') on conflict (clave) do nothing;
+
+-- ---------------------------------------------------------------------------------------------
+-- Objetivo diario: "Jugá 5 partidas con plata" → una victoria sin comisión.
+-- Tope = promedio de lo que puso el jugador en esas 5. Uno por día, vale solo ese día (vence a las 00:00), se usa al ganar.
+create table if not exists trucoclub.beneficios (
+  id bigserial primary key,
+  usuario_id bigint not null references trucoclub.usuarios(id),
+  tope numeric(14,2) not null,
+  fecha_objetivo date not null,
+  creado timestamp not null default now(),
+  vence timestamp not null,
+  usado timestamp,
+  mesa_id bigint references trucoclub.mesas(id),
+  constraint beneficios_un_dia_por_usuario unique (usuario_id, fecha_objetivo)
+);
+create index if not exists idx_beneficios_activos on trucoclub.beneficios (usuario_id) where usado is null;
+create index if not exists idx_mesas_terminada on trucoclub.mesas (terminada) where estado = 'TERMINADA';
+alter table trucoclub.beneficios enable row level security;
+-- Si cada jugador eligió jugar la mesa con su partido sin comisión
+alter table trucoclub.mesas add column if not exists con_premio_creador boolean not null default false;
+alter table trucoclub.mesas add column if not exists con_premio_rival boolean not null default false;

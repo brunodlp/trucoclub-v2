@@ -27,6 +27,7 @@ class TrucoServiceTest {
     @BeforeEach
     void sentarse() {
         when(apuestas.crear(anyString(), any(), anyInt())).thenReturn(1L);
+        when(apuestas.crear(anyString(), any(), anyInt(), anyBoolean())).thenReturn(1L);
         when(usuarios.findByUsername(anyString())).thenReturn(Optional.empty());
         servicio = new TrucoService(mock(SimpMessagingTemplate.class), usuarios, mock(HistorialPartidaRepository.class), apuestas);
         nuevaMesa(30);
