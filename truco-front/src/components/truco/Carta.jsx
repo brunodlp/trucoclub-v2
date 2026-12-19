@@ -6,13 +6,17 @@
 // El dorso es /cartas/dorso.webp
 // Miden 315x460, sin margen ni sombra (la sombra la pone el CSS).
 
+// Subir este número cada vez que cambien las imágenes: obliga a los navegadores a bajar las nuevas
+// en vez de mostrar las que tenían guardadas (el servidor las deja en caché 7 días).
+const VERSION_CARTAS = 2;
+
 const ORDEN_PALOS = ["ORO", "COPA", "ESPADA", "BASTO"];
 
 /** Devuelve la ruta de la imagen para un número y palo. */
 export function imagenCarta(numero, palo) {
   const base = ORDEN_PALOS.indexOf(palo) * 10;
   const posicion = numero <= 7 ? numero : numero - 2; // 10 → 8, 11 → 9, 12 → 10
-  return `/cartas/${base + posicion}.webp`;
+  return `/cartas/${base + posicion}.webp?v=${VERSION_CARTAS}`;
 }
 
 // Los tamaños salen de variables CSS (index.css) que se adaptan a la pantalla
@@ -49,7 +53,7 @@ export function Carta({ carta, tam = "lg", onClick, activa = false, apagada = fa
 export function Dorso({ tam = "md", className = "" }) {
   return (
     <div className={`${TAMANIOS[tam]} shrink-0 drop-shadow-[0_4px_8px_rgba(0,0,0,.45)] ${className}`}>
-      <img src="/cartas/dorso.webp" alt="" draggable={false} className="block w-full aspect-[63/92]" />
+      <img src={`/cartas/dorso.webp?v=${VERSION_CARTAS}`} alt="" draggable={false} className="block w-full aspect-[63/92]" />
     </div>
   );
 }
