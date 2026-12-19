@@ -3,9 +3,8 @@
 // Los archivos van del 1 al 40, ordenados por palo:
 //   1-10 oros · 11-20 copas · 21-30 espadas · 31-40 bastos
 // y dentro de cada palo: 1, 2, 3, 4, 5, 6, 7, sota (10), caballo (11), rey (12).
-// El dorso es /cartas/dorso.png
-// (Las imágenes originales eran pixel art de 73x113; están agrandadas x4 con el algoritmo xBR
-//  para que se vean suaves sin cambiar el dibujo.)
+// El dorso es /cartas/dorso.webp
+// Miden 315x460, sin margen ni sombra (la sombra la pone el CSS).
 
 const ORDEN_PALOS = ["ORO", "COPA", "ESPADA", "BASTO"];
 
@@ -50,12 +49,12 @@ export function Carta({ carta, tam = "lg", onClick, activa = false, apagada = fa
 export function Dorso({ tam = "md", className = "" }) {
   return (
     <div className={`${TAMANIOS[tam]} shrink-0 drop-shadow-[0_4px_8px_rgba(0,0,0,.45)] ${className}`}>
-      <img src="/cartas/dorso.webp" alt="" draggable={false} className="block w-full h-auto" />
+      <img src="/cartas/dorso.webp" alt="" draggable={false} className="block w-full aspect-[63/92]" />
     </div>
   );
 }
 
 /** Lugar vacío en la mesa (invisible: solo guarda el espacio). */
 export function HuecoCarta({ tam = "md" }) {
-  return <div className={`${TAMANIOS[tam]} aspect-[73/113]`} />;
+  return <div className={`${TAMANIOS[tam]} aspect-[63/92]`} />;
 }
